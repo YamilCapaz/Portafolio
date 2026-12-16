@@ -131,12 +131,10 @@
     explosion.style.height = `${diameter}px`;
   };
 
-  const getScrollProgress = () => {
-    const maxScroll =
-      document.documentElement.scrollHeight - window.innerHeight;
-    if (maxScroll <= 0) return 0;
-    return clamp(window.scrollY / maxScroll, 0, 1);
-  };
+  // La intro (logo → bio → explosión → PROYECTOS) ocupa 3,4 pantallas de scroll;
+  // lo que sigue lo usa books.js para pasar de un libro a otro.
+  const getScrollProgress = () =>
+    clamp(window.scrollY / (window.innerHeight * 3.4), 0, 1);
 
   const renderArrowFill = (fillProgress) => {
     if (!arrowFillRect) return;
