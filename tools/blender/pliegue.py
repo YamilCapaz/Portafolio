@@ -11,10 +11,10 @@ SIGN = float(sys.argv[3]) if len(sys.argv) > 3 else 1.0
 
 FOLD_X = 0.100          # pliegue a 100 mm del borde izquierdo
 F_CLOSED, F_OPEN = 1, 40
-LAYERS = ["Plano", "Plano.001", "Plano.002", "Plano.003", "Plano.004"]
 
 bpy.ops.wm.open_mainfile(filepath=src)
 scene = bpy.context.scene
+LAYERS = sorted(o.name for o in bpy.data.objects if o.type == "MESH" and o.name.startswith("Plano"))
 scene.frame_set(F_CLOSED)
 
 # 1) Plano.003: sus 6 hojas son instancias; hay que "realizarlas" para que el pliegue las afecte.
