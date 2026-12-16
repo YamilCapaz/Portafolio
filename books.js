@@ -21,6 +21,10 @@ const PROJECTS = [
     pages: "assets/rupta/web/",
     count: 16,
     size: { w: 0.21, h: 0.274, inner: 0.254 },
+    // Plano.004 duplica la portada (con su cara superior en espejo) y peleaba con Plano.
+    // Solidify copia el UV de la cara superior a la inferior: esas caras se ven en espejo.
+    hide: ["Plano.004"],
+    flipMaps: ["Material.003", "Material.005"],
     info: {
       FUNDAMENTO: `
         <p>Proyecto académico que consistió en desarrollar un sistema gráfico para una publicación editorial, tomando como base teórica el libro <em>Autonomía y Diseño</em>, de Arturo Escobar.</p>
@@ -54,6 +58,7 @@ const PROJECTS = [
     // lector: 0 (calada, vista por detrás) | 1 · luego 2|3 … 46|47 · 48 contratapa fija
     leftBase: 0,
     leftBaseSrc: "assets/banksy/web/0.png",
+    leftBaseMirror: true, // en el lector la hoja calada se ve por detrás, como en el modelo
     firstLeaf: 1,
     frames: { closeFrom: 110, closeTo: 150 },
     info: {},
@@ -108,7 +113,7 @@ const scrollPos = () => (scrollY - introEnd()) / innerHeight; // 0 = PROYECTOS, 
 const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 100);
+const camera = new THREE.PerspectiveCamera(FOV, 1, 8, 40); // near/far ajustados: más precisión de profundidad entre hojas
 camera.position.z = VIEW_H / 2 / Math.tan(THREE.MathUtils.degToRad(FOV / 2));
 scene.add(new THREE.AmbientLight(0xffffff, 1.6));
 const key = new THREE.DirectionalLight(0xffffff, 1.6);
@@ -122,6 +127,14 @@ const loadTex = (src) => {
   const t = texLoader.load(src);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return t;
+};
+
+const mirrorX = (t) => {
+  t.wrapS = THREE.RepeatWrapping;
+  t.repeat.x = -1;
+  t.offset.x = 1;
+  if (t.image) t.needsUpdate = true;
   return t;
 };
 
@@ -146,7 +159,8 @@ const pageTex = (cfg, n) => {
   if (!cfg._tex[n]) {
     const big = n <= 2 || n >= cfg.count - 1;
     const src = n === cfg.leftBase && cfg.leftBaseSrc ? cfg.leftBaseSrc : `${cfg.pages}${n}.jpg`;
-    cfg._tex[n] = cfg.pages ? loadTex(src) : placeholderPage(n, cfg.color, big ? SIZE.h : SIZE.inner);
+    const t = (cfg._tex[n] = cfg.pages ? loadTex(src) : placeholderPage(n, cfg.color, big ? SIZE.h : SIZE.inner));
+    if (n === cfg.leftBase && cfg.leftBaseMirror) mirrorX(t);
   }
   return cfg._tex[n];
 };
@@ -200,8 +214,16 @@ function loadModel(b) {
     b.model = model;
     b.mixer = new THREE.AnimationMixer(model);
     for (const clip of gltf.animations) b.mixer.clipAction(clip).play();
+    const hide = [];
+    const hideNames = (b.cfg.hide || []).map(THREE.PropertyBinding.sanitizeNodeName); // three quita los puntos
+    model.traverse((o) => hideNames.includes(o.name) && hide.push(o));
+    hide.forEach((o) => o.removeFromParent());
     model.traverse((o) => {
       if (o.isMesh) {
+        if (b.cfg.flipMaps?.includes(o.material.name) && o.material.map && !o.material.userData.flipped) {
+          o.material.map = mirrorX(o.material.map.clone());
+          o.material.userData.flipped = true;
+        }
         o.frustumCulled = false;
         if (o.material.map) o.material.map.anisotropy = renderer.capabilities.getMaxAnisotropy();
       }
@@ -345,11 +367,7 @@ function loadLeaves(b, r) {
     if (leaf.loaded) continue;
     leaf.loaded = true;
     leaf.frontMat.map = pageTex(b.cfg, leaf.pages[0]);
-    const back = pageTex(b.cfg, leaf.pages[1]).clone();
-    back.wrapS = THREE.RepeatWrapping;
-    back.repeat.x = -1;
-    back.offset.x = 1;
-    back.needsUpdate = true;
+    const back = mirrorX(pageTex(b.cfg, leaf.pages[1]).clone());
     leaf.backMat.map = back;
     for (const m of [leaf.frontMat, leaf.backMat]) {
       m.color.set("#ffffff");
@@ -384,6 +402,17 @@ function bendLeaf(leaf) {
   geo.computeVertexNormals();
 }
 
+// Cada hoja se anima por su cuenta; una orden nueva sobre la misma hoja reemplaza la anterior
+function animLeaf(leaf, to, ms) {
+  const tok = (leaf.tok = {});
+  const from = leaf.p;
+  return tween(ms, (t) => {
+    if (leaf.tok !== tok) return;
+    leaf.p = lerp(from, to, ease(t));
+    bendLeaf(leaf);
+  });
+}
+
 function flipTo(r, k, ms) {
   const jobs = [];
   const total = r.leaves.length;
@@ -398,13 +427,7 @@ function flipTo(r, k, ms) {
     jobs.map(
       ([leaf, to, delay]) =>
         new Promise((res) =>
-          setTimeout(() => {
-            const from = leaf.p;
-            tween(ms, (t) => {
-              leaf.p = lerp(from, to, ease(t));
-              bendLeaf(leaf);
-            }).then(res);
-          }, delay)
+          setTimeout(() => animLeaf(leaf, to, ms).then(res), delay)
         )
     )
   );
@@ -469,18 +492,21 @@ async function closeReader() {
   b.busy = false;
 }
 
-async function pageStep(step) {
+// Sin esperas: cada clic pasa una hoja; si se hace clic rápido, las hojas giran más rápido
+function pageStep(step) {
   const b = reading;
-  if (!b || b.busy || b.reader.busy) return;
+  if (!b || b.busy) return;
   const r = b.reader;
   const k = r.k + step;
   if (k < 0 || k > r.leaves.length) return;
-  r.busy = true;
-  const done = flipTo(r, k, 750);
+  const now = performance.now();
+  const gap = now - (r.last || 0);
+  r.last = now;
+  const ms = clamp(gap * 1.1, 320, 750);
+  animLeaf(r.leaves[step > 0 ? r.k : k], step > 0 ? 1 : 0, ms);
+  r.k = k;
   loadLeaves(b, r);
   updateReaderUi(b);
-  await done;
-  r.busy = false;
 }
 
 readerNext.addEventListener("click", (e) => {
@@ -527,8 +553,10 @@ const actionFor = (b) => {
   return "";
 };
 
+let overCanvas = false;
 addEventListener("pointermove", (e) => {
   mouse = { x: e.clientX, y: e.clientY };
+  overCanvas = e.target === canvas;
   label.style.transform = `translate3d(${e.clientX + 18}px, ${e.clientY - 30}px, 0)`;
 });
 
@@ -566,7 +594,8 @@ canvas.addEventListener("pointerup", (e) => {
   else if (act) unfold(b);
 });
 canvas.addEventListener("pointercancel", () => (held = null));
-canvas.addEventListener("pointerleave", () => (hovered = null));
+canvas.addEventListener("pointerleave", () => ((hovered = null), (overCanvas = false)));
+document.documentElement.addEventListener("pointerleave", () => (overCanvas = false));
 
 // =====================================================================================
 // cápsulas y línea de tiempo
@@ -663,6 +692,10 @@ const tctx = titleCanvas.getContext("2d");
 let grains = null;
 let grainImg = null;
 
+let coreCanvas = null;
+
+// El título entero se dibuja aquí: un núcleo apenas suavizado y un halo de partículas
+// cuya densidad cae desde el borde de las letras hacia afuera (también se desgrana el borde).
 function buildGrains() {
   const w = titleCanvas.clientWidth;
   const h = titleCanvas.clientHeight;
@@ -671,9 +704,10 @@ function buildGrains() {
   titleCanvas.height = h;
   grainImg = tctx.createImageData(w, h);
   const cs = getComputedStyle(titleEl);
+  const fs = parseFloat(cs.fontSize);
   const r = titleEl.getBoundingClientRect();
   const cr = titleCanvas.getBoundingClientRect();
-  const draw = (blur) => {
+  const draw = (blur, color = "#fff") => {
     const c = document.createElement("canvas");
     c.width = w;
     c.height = h;
@@ -683,22 +717,37 @@ function buildGrains() {
     g.letterSpacing = cs.letterSpacing;
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillStyle = "#fff";
+    g.fillStyle = color;
     g.fillText(titleEl.textContent, r.left - cr.left + r.width / 2, r.top - cr.top + r.height / 2);
-    return g.getImageData(0, 0, w, h).data;
+    return c;
   };
-  const soft = draw(Math.max(6, parseFloat(cs.fontSize) * 0.07));
-  const solid = draw(0);
+  const alpha = (c) => c.getContext("2d").getImageData(0, 0, w, h).data;
+  const halo = alpha(draw(Math.max(10, fs * 0.13)));
+  const edge = alpha(draw(Math.max(2, fs * 0.025)));
+  // núcleo: el texto con el borde algo difuso, para que se funda con las partículas
+  coreCanvas = draw(Math.max(1, fs * 0.008), "#3a3a3a");
   const list = [];
-  for (let y = 0; y < h; y += 1.5) {
-    for (let x = 0; x < w; x += 1.5) {
+  const step = 1.6;
+  for (let y = 0; y < h; y += step) {
+    for (let x = 0; x < w; x += step) {
       const i = ((y | 0) * w + (x | 0)) * 4 + 3;
-      const a = soft[i] / 255;
-      if (a < 0.03 || solid[i] > 200) continue;
-      if (Math.random() > a * a * 1.15) continue;
-      const hx = x + Math.random() * 1.5;
-      const hy = y + Math.random() * 1.5;
-      list.push({ hx, hy, x: hx, y: hy, vx: 0, vy: 0, ph: Math.random() * 6.28, sp: 0.3 + Math.random() * 0.5, a: 0.45 + a * 0.55 });
+      const a = halo[i] / 255;
+      const e = edge[i] / 255;
+      if (a < 0.02 || e > 0.92) continue;
+      // más densas junto a la letra; dentro del borde también, para desgranarlo
+      const dens = e > 0.05 ? 0.55 * (1 - e) + 0.25 : Math.pow(a, 1.25) * 1.25;
+      if (Math.random() > dens) continue;
+      const hx = x + Math.random() * step;
+      const hy = y + Math.random() * step;
+      const out = 1 - a;
+      list.push({
+        hx, hy, x: hx, y: hy, vx: 0, vy: 0,
+        ph: Math.random() * 6.28,
+        sp: 0.25 + Math.random() * 0.55,
+        amp: 1.5 + out * 7, // las de afuera derivan más
+        big: Math.random() < 0.35 + 0.4 * a,
+        a: Math.min(1, 0.55 + a * 0.6),
+      });
     }
   }
   grains = list;
@@ -713,10 +762,10 @@ function drawGrains(time) {
   const cr = titleCanvas.getBoundingClientRect();
   const mx = mouse ? mouse.x - cr.left : -1e4;
   const my = mouse ? mouse.y - cr.top : -1e4;
-  const R = 110;
+  const R = 120;
   for (const p of grains) {
-    const tx = p.hx + Math.sin(time * p.sp + p.ph) * 3.5;
-    const ty = p.hy + Math.cos(time * p.sp * 0.8 + p.ph * 1.3) * 3.5;
+    const tx = p.hx + Math.sin(time * p.sp + p.ph) * p.amp;
+    const ty = p.hy + Math.cos(time * p.sp * 0.8 + p.ph * 1.3) * p.amp;
     let fx = (tx - p.x) * 0.04;
     let fy = (ty - p.y) * 0.04;
     const dx = p.x - mx;
@@ -724,7 +773,7 @@ function drawGrains(time) {
     const d2 = dx * dx + dy * dy;
     if (d2 < R * R && d2 > 0.01) {
       const d = Math.sqrt(d2);
-      const f = Math.pow(1 - d / R, 2) * 3.2;
+      const f = Math.pow(1 - d / R, 2) * 3.4;
       fx += (dx / d) * f;
       fy += (dy / d) * f;
     }
@@ -734,12 +783,17 @@ function drawGrains(time) {
     p.y += p.vy;
     const px = p.x | 0;
     const py = p.y | 0;
-    if (px < 0 || py < 0 || px >= w || py >= h) continue;
-    // gris #3a3a3a con su alfa (ABGR en little-endian)
-    const c = ((p.a * 255) << 24) | 0x3a3a3a;
-    data[py * w + px] = c;
+    if (px < 0 || py < 0 || px >= w - 1 || py >= h - 1) continue;
+    // gris #4a4a4a con su alfa (ABGR en little-endian)
+    const c = ((p.a * 255) << 24) | 0x4a4a4a;
+    const o = py * w + px;
+    data[o] = c;
+    if (p.big) data[o + 1] = data[o + w] = data[o + w + 1] = c;
   }
   tctx.putImageData(grainImg, 0, 0);
+  tctx.globalCompositeOperation = "destination-over";
+  tctx.drawImage(coreCanvas, 0, 0);
+  tctx.globalCompositeOperation = "source-over";
 }
 
 document.fonts.ready.then(buildGrains);
@@ -831,8 +885,20 @@ function frame() {
       0
     );
     b.outer.scale.setScalar(s * (b === held ? 1.04 : 1));
+    if (b.box) {
+      const o = 1 - smoothstep(m, 0, 0.6);
+      b.box.visible = o > 0.01;
+      b.box.material.transparent = o < 1;
+      b.box.material.opacity = o;
+      b.box.material.depthWrite = o >= 1;
+    }
   }
 
+  // la etiqueta aparece solo con el cursor sobre la revista (se recalcula también al hacer scroll)
+  if (mouse && overCanvas) {
+    toNdc({ clientX: mouse.x, clientY: mouse.y });
+    if (!held) hovered = pick();
+  } else hovered = null;
   const act = actionFor(hovered);
   if (act) label.textContent = act;
   label.classList.toggle("cursor-label--visible", !!act);
