@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yamil Japaz — Diseño Editorial</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <!-- Borde granulado para la palabra PROYECTOS -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <filter id="grain" x="-8%" y="-30%" width="116%" height="160%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="9" result="soft" />
+      <feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="2" seed="7" result="noise" />
+      <feComposite in="soft" in2="noise" operator="arithmetic" k1="0" k2="4" k3="-4" k4="0.5" result="mask" />
+      <feFlood flood-color="#3a3a3a" />
+      <feComposite in2="mask" operator="in" />
+    </filter>
+  </svg>
+
+  <div class="scroll-space" aria-hidden="true"></div>
+
+  <main class="stage" aria-label="Escenario principal">
+    <div id="explosion" class="explosion" aria-hidden="true"></div>
+
+    <section id="bio" class="bio" aria-label="Presentación">
+      <p class="bio__text">
+        Soy <span class="bio__accent">Yamil Japaz</span>, diseñador gráfico, pero con una marcada especialización en el diseño editorial. Mi trabajo parte de la conceptualización y el orden estructural para traducir ideas densas en propuestas claras, construyo jerarquías nítidas, modulo cada elemento con rigor y desarrollo códigos gráficos coherentes que sostienen la lectura de principio a fin. Ya sea en proyectos editoriales convencionales o en exploraciones experimentales, abordo cada publicación combinando estrategia y un cuidado minucioso por el detalle para que el diseño no solo acompañe al contenido, sino que le dé forma y carácter.
+      </p>
+    </section>
+
+    <section id="projects-section" class="projects-section" aria-label="Proyectos">
+      <h1 class="projects-title">PROYECTOS</h1>
+      <canvas id="books" class="books" aria-label="Galería de proyectos"></canvas>
+    </section>
+
+    <div id="logo" class="logo logo--intro" role="img" aria-label="Logo de Yamil Japaz">
+      <svg
+        class="logo__svg"
+        viewBox="0 0 229.27 239.97"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+      >
+        <path
+          id="logo-path"
+          fill="currentColor"
+          d="M229.27,137.34c0,28.01-22.71,50.71-50.72,50.71-20.97,0-38.96-12.72-46.69-30.87l-.71-1.73-.03-.08c-.07-.23-.16-.45-.27-.66-.92-1.97-2.93-3.33-5.25-3.33-3.2,0-5.8,2.59-5.8,5.8h0c0,40.77,28.82,70.95,30.63,72.8.06.06.09.09.09.09,1.05,1.05,1.7,2.5,1.7,4.1,0,3.21-2.59,5.8-5.8,5.8h-63.78c-3.21,0-5.8-2.59-5.8-5.8,0-1.6.65-3.05,1.7-4.1,0,0,.03-.03.09-.09,1.81-1.85,30.83-32.03,30.83-72.8,0-3.21-2.59-5.8-5.8-5.8-2.32,0-4.33,1.36-5.25,3.34l-.14.33-.87,2.13c-7.72,18.15-25.72,30.87-46.69,30.87-28.01,0-50.71-22.7-50.71-50.71s22.7-50.72,50.71-50.72c15.17,0,25.97,11.09,27.46,12.7.12.13.18.2.18.2,1.05,1.17,2.58,1.91,4.29,1.91,3.2,0,5.8-2.6,5.8-5.81,0-1.6-.65-3.05-1.7-4.1-20.58-19.39-22.7-35.99-22.91-39.93-.03-.57-.02-.88-.02-.88C63.81,22.7,86.52,0,114.53,0s50.72,22.7,50.72,50.71c0,1.26-.05,2.51-.14,3.74-1.06,6.52-5.34,20.81-22.59,37.07-1.05,1.05-1.7,2.5-1.7,4.1,0,3.21,2.6,5.81,5.8,5.81.4,0,.8-.04,1.17-.12.09-.02.18-.04.27-.07.13-.02.26-.06.39-.11.19-.06.38-.13.56-.22.18-.08.35-.17.52-.27.01,0,.02,0,.02-.01.17-.1.33-.2.49-.32.16-.11.31-.24.45-.37.16-.13.3-.26.42-.42h.01s.08-.07.09-.11c.02-.03.05-.06.08-.09.01-.02.03-.03.05-.05,1.65-1.78,12.39-12.65,27.41-12.65,28.01,0,50.72,22.71,50.72,50.72Z"
+        />
+      </svg>
+    </div>
+
+    <div
+      id="scroll-arrow"
+      class="scroll-arrow scroll-arrow--hidden"
+      aria-label="Desplázate hacia abajo"
+    >
+      <svg
+        class="scroll-arrow__svg"
+        viewBox="0 0 40 76"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+      >
+        <defs>
+          <clipPath id="arrow-circle-clip">
+            <circle cx="20" cy="14" r="9.5" />
+          </clipPath>
+        </defs>
+
+        <rect
+          id="arrow-fill-rect"
+          x="10"
+          y="24"
+          width="20"
+          height="0"
+          fill="#000000"
+          clip-path="url(#arrow-circle-clip)"
+        />
+        <circle
+          id="arrow-circle"
+          cx="20"
+          cy="14"
+          r="10"
+          fill="none"
+          stroke="#000000"
+          stroke-width="2"
+        />
+        <line
+          x1="20"
+          y1="24"
+          x2="20"
+          y2="66"
+          stroke="#000000"
+          stroke-width="2"
+          stroke-linecap="round"
+        />
+        <path
+          d="M12 58 L20 67 L28 58"
+          fill="none"
+          stroke="#000000"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </div>
+  </main>
+
+  <div id="reader" class="reader" role="dialog" aria-modal="true" aria-label="Lector de proyecto" hidden>
+    <img id="reader-img" class="reader__page" alt="" draggable="false" />
+    <nav class="reader__nav">
+      <button id="reader-prev" type="button" aria-label="Página anterior">←</button>
+      <span id="reader-count" aria-live="polite"></span>
+      <button id="reader-next" type="button" aria-label="Página siguiente">→</button>
+    </nav>
+  </div>
+
+  <div id="cursor" class="cursor" aria-hidden="true"></div>
+
+  <script src="script.js"></script>
+  <script type="module" src="books.js"></script>
+</body>
+</html>
