@@ -16,13 +16,34 @@ const PROJECTS = [
     fold: true,
     pages: "assets/rupta/web/",
     count: 16,
-    info: {},
+    info: {
+      FUNDAMENTO: `
+        <p>Proyecto académico que consistió en desarrollar un sistema gráfico para una publicación editorial, tomando como base teórica el libro <em>Autonomía y Diseño</em>, de Arturo Escobar.</p>
+        <p>A partir de la lectura y reflexión del texto, se propuso crear una revista dedicada a un diseñador, utilizando las ideas interpretadas del libro como punto de partida para construir su propuesta gráfica y editorial.</p>`,
+      CONCEPTO: `
+        <h3>Frase conceptual</h3>
+        <p>Al romper las fronteras de la mente, expandimos el diseño como un idioma universal, donde experimentar y equivocarse se convierte en parte de su belleza.</p>
+        <h3>Expansión</h3>
+        <p>Ampliar los límites del diseño para descubrir nuevas formas de pensar, crear y comprender.</p>
+        <h3>Ruptura</h3>
+        <p>Cuestionar lo establecido y abrir caminos fuera de las estructuras convencionales.</p>
+        <h3>Error</h3>
+        <p>Experimentar sin temor a equivocarse, entendiendo cada desviación como una oportunidad de descubrimiento.</p>`,
+      DESARROLLO: `
+        <p>La propuesta gráfica se desarrolló mediante un sistema editorial que traduce los conceptos de expansión, ruptura y error en decisiones de diagramación, tipografía, formato y materialidad.</p>
+        <p>Se utilizaron cajas de texto cuadradas y justificadas, cuyos límites son atravesados por otros textos, rompiendo los márgenes y generando nuevas formas de organización. Los elementos permanentes mantienen su presencia durante toda la publicación, mientras que su disposición junto a los márgenes de las páginas y las portadas construye un símbolo de flecha asociado a la expansión. Esta idea también se manifiesta en el formato de la publicación, cuyos pliegues se despliegan al abrirla.</p>
+        <p>La selección tipográfica incorpora Roc Grotesk, que por su amplitud y presencia visual refuerza la idea de expansión, junto a Sidera de Resistenza, utilizada como contrapunto dentro del sistema tipográfico.</p>
+        <p>El error se demuestra mediante las marcas y alteraciones que producen los pliegues sobre la portada, además de imágenes impresas en lugares inesperados. Finalmente, se estableció una paleta cromática vinculada a los conceptos. El verde representa la expansión, asociado a la fertilidad y el crecimiento; el morado representa la ruptura, relacionado con la rebeldía y la mezcla; y los tonos terrosos representan el error desde una dimensión humana, vinculada a la materialidad del papel y el cartón.</p>`,
+    },
+    // imágenes al final de DESARROLLO: se pasan cada 1,2 s en bucle y se detienen con el cursor encima
+    gif: { capsule: "DESARROLLO", dir: "assets/rupta/gif/", count: 7 },
   },
   { name: "Proyecto 2", color: "#ef7100", count: 16, info: {} },
   { name: "Proyecto 3", color: "#f2efe8", count: 16, info: {} },
   { name: "Proyecto 4", color: "#d9d9d9", count: 16, info: {} },
 ];
-const CAPSULES = ["OBJETIVO", "CONCEPTOS", "PROCESO", "RESULTADOS"];
+const CAPSULES = ["FUNDAMENTO", "CONCEPTO", "DESARROLLO"];
+const GIF_MS = 1200;
 const EMPTY_INFO = "Contenido próximamente.";
 
 // Velocidad de las animaciones de Blender en la web (1 = 24 fps, 2 = el doble de rápido…)
@@ -504,14 +525,38 @@ canvas.addEventListener("pointerleave", () => (hovered = null));
 // =====================================================================================
 let shownProject = -1;
 
+let gifTimer = null;
+
 function renderCapsules(i) {
-  const info = PROJECTS[i].info || {};
+  const p = PROJECTS[i];
+  const info = p.info || {};
+  const gif = (t) =>
+    p.gif && p.gif.capsule === t
+      ? `<div class="capsule__gif">${Array.from(
+          { length: p.gif.count },
+          (_, k) => `<img src="${p.gif.dir}${k + 1}.jpg" alt="" loading="lazy" draggable="false"${k ? "" : ' class="is-on"'}>`
+        ).join("")}</div>`
+      : "";
   capsulesEl.innerHTML = CAPSULES.map(
     (t) => `<div class="capsule">
       <button class="capsule__head" type="button">${t}</button>
-      <div class="capsule__body"><div class="capsule__inner">${info[t] || EMPTY_INFO}</div></div>
+      <div class="capsule__body"><div class="capsule__inner"><div class="capsule__scroll">${info[t] || EMPTY_INFO}${gif(t)}</div></div></div>
     </div>`
   ).join("");
+  clearInterval(gifTimer);
+  const box = capsulesEl.querySelector(".capsule__gif");
+  if (!box) return;
+  let paused = false;
+  box.addEventListener("pointerenter", () => (paused = true));
+  box.addEventListener("pointerleave", () => (paused = false));
+  const imgs = [...box.children];
+  let k = 0;
+  gifTimer = setInterval(() => {
+    if (paused) return;
+    imgs[k].classList.remove("is-on");
+    k = (k + 1) % imgs.length;
+    imgs[k].classList.add("is-on");
+  }, GIF_MS);
 }
 capsulesEl.addEventListener("click", (e) => {
   const cap = e.target.closest(".capsule");
