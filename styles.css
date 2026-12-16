@@ -257,7 +257,7 @@ body::-webkit-scrollbar {
   left: clamp(24px, 4vw, 64px);
   top: 50%;
   transform: translateY(-50%);
-  width: clamp(220px, 22vw, 320px);
+  width: clamp(300px, 30vw, 440px);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -316,6 +316,8 @@ body::-webkit-scrollbar {
   padding: 0 16px 16px 22px;
   margin-right: 6px;
   font: 400 13px/1.55 "Helvetica Neue", Helvetica, Arial, sans-serif;
+  text-wrap: pretty;
+  hyphens: none;
   scrollbar-width: thin;
   scrollbar-color: #000000 transparent;
 }

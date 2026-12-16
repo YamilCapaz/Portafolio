@@ -7,6 +7,10 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 //   model:  .glb horneado con tools/blender/hornear_glb.py (sin model = libro de prueba)
 //   fold:   true si el libro empieza plegado (primer clic «abrir»)
 //   pages:  carpeta con 1.jpg … N.jpg (1 portada, 2 guarda, 3 primera página … N contratapa)
+//   size:   medidas en metros { w ancho, h alto de tapa, inner alto de páginas interiores }
+//   leftBase / firstLeaf: página fija a la izquierda del lector y primera hoja que gira
+//            (por defecto 2 y 3; la fija de la derecha es siempre la penúltima, N-1)
+//   frames: tramos de Blender si difieren de los de abajo
 //   info:   contenido de las cápsulas (HTML permitido: texto, <img src="…">)
 // =====================================================================================
 const PROJECTS = [
@@ -16,6 +20,7 @@ const PROJECTS = [
     fold: true,
     pages: "assets/rupta/web/",
     count: 16,
+    size: { w: 0.21, h: 0.274, inner: 0.254 },
     info: {
       FUNDAMENTO: `
         <p>Proyecto académico que consistió en desarrollar un sistema gráfico para una publicación editorial, tomando como base teórica el libro <em>Autonomía y Diseño</em>, de Arturo Escobar.</p>
@@ -38,7 +43,21 @@ const PROJECTS = [
     // imágenes al final de DESARROLLO: se pasan cada 1,2 s en bucle y se detienen con el cursor encima
     gif: { capsule: "DESARROLLO", dir: "assets/rupta/gif/", count: 7 },
   },
-  { name: "Proyecto 2", color: "#ef7100", count: 16, info: {} },
+  {
+    name: "Banksy",
+    model: "models/banksy.glb",
+    fold: true, // empieza dentro del contenedor
+    firstLabel: "sacar",
+    pages: "assets/banksy/web/",
+    count: 48,
+    size: { w: 0.1778, h: 0.2159, inner: 0.2159 },
+    // lector: 0 (calada, vista por detrás) | 1 · luego 2|3 … 46|47 · 48 contratapa fija
+    leftBase: 0,
+    leftBaseSrc: "assets/banksy/web/0.png",
+    firstLeaf: 1,
+    frames: { closeFrom: 110, closeTo: 150 },
+    info: {},
+  },
   { name: "Proyecto 3", color: "#f2efe8", count: 16, info: {} },
   { name: "Proyecto 4", color: "#d9d9d9", count: 16, info: {} },
 ];
@@ -53,9 +72,7 @@ const FPS = 24;
 const F = { folded: 1, open: 40, readFrom: 60, readTo: 100, closeFrom: 120, closeTo: 160 };
 
 // Medidas reales (metros, igual que en Blender)
-const PAGE_W = 0.21;
-const COVER_H = 0.274;
-const INNER_H = 0.254;
+const SIZE = { w: 0.21, h: 0.274, inner: 0.254 };
 
 const VIEW_H = 10; // alto visible de la escena
 const FOV = 30;
@@ -111,7 +128,7 @@ const loadTex = (src) => {
 const placeholderPage = (n, color, h) => {
   const c = document.createElement("canvas");
   c.width = 420;
-  c.height = Math.round((420 * h) / PAGE_W);
+  c.height = Math.round((420 * h) / SIZE.w);
   const g = c.getContext("2d");
   g.fillStyle = n === 1 || n === 2 ? color : "#f2efe8";
   g.fillRect(0, 0, c.width, c.height);
@@ -128,7 +145,8 @@ const pageTex = (cfg, n) => {
   cfg._tex ||= {};
   if (!cfg._tex[n]) {
     const big = n <= 2 || n >= cfg.count - 1;
-    cfg._tex[n] = cfg.pages ? loadTex(`${cfg.pages}${n}.jpg`) : placeholderPage(n, cfg.color, big ? COVER_H : INNER_H);
+    const src = n === cfg.leftBase && cfg.leftBaseSrc ? cfg.leftBaseSrc : `${cfg.pages}${n}.jpg`;
+    cfg._tex[n] = cfg.pages ? loadTex(src) : placeholderPage(n, cfg.color, big ? SIZE.h : SIZE.inner);
   }
   return cfg._tex[n];
 };
@@ -154,6 +172,9 @@ const books = PROJECTS.map((cfg, i) => {
     mixer: null,
     hinge: null,
     reader: null,
+    F: { ...F, ...(cfg.frames || {}) },
+    S: { ...SIZE, ...(cfg.size || {}) },
+    fitH: 0,
     frame: cfg.fold ? F.folded : F.open,
     centers: null,
     busy: false,
@@ -186,19 +207,20 @@ function loadModel(b) {
       }
     });
     // centro del libro en cada estado, para mantenerlo centrado mientras se pliega y abre
-    const centerAt = (f) => {
+    const centerAt = (f, onlyBook) => {
       b.mixer.setTime(f / FPS);
       b.holder.updateMatrixWorld(true);
       const box = new THREE.Box3();
       const inv = b.holder.matrixWorld.clone().invert();
       model.traverse((o) => {
-        if (!o.isMesh) return;
+        if (!o.isMesh || (onlyBook && /^Contenedor/.test(o.name))) return;
         const bb = new THREE.Box3().expandByObject(o, true);
         box.union(bb.applyMatrix4(inv));
       });
-      return box.getCenter(new THREE.Vector3());
+      return { c: box.getCenter(new THREE.Vector3()), h: box.max.y - box.min.y };
     };
-    b.centers = { folded: centerAt(F.folded), open: centerAt(F.open), read: centerAt(F.readTo) };
+    b.centers = { folded: centerAt(b.F.folded), open: centerAt(b.F.open), read: centerAt(b.F.readTo, true) };
+    model.traverse((o) => o.isMesh && /^Contenedor/.test(o.name) && (b.box = o));
     setFrame(b, b.frame);
   });
 }
@@ -209,6 +231,7 @@ function makePlaceholder(b) {
   const paint = new THREE.MeshStandardMaterial({ color: cfg.color, roughness: 0.7 });
   const cream = new THREE.MeshStandardMaterial({ color: "#efe9dc", roughness: 0.9 });
   const model = new THREE.Group();
+  const { w: PAGE_W, h: COVER_H } = b.S;
   const block = new THREE.Mesh(new THREE.BoxGeometry(PAGE_W, COVER_H, d), [cream, paint, cream, cream, cream, paint]);
   block.position.set(PAGE_W / 2, 0, d / 2);
   const hinge = new THREE.Group();
@@ -229,14 +252,15 @@ function makePlaceholder(b) {
   b.model = model;
   b.hinge = hinge;
   b.centers = {
-    folded: new THREE.Vector3(PAGE_W / 2, 0, 0),
-    open: new THREE.Vector3(PAGE_W / 2, 0, 0),
-    read: new THREE.Vector3(0, 0, 0),
+    folded: { c: new THREE.Vector3(PAGE_W / 2, 0, 0), h: COVER_H },
+    open: { c: new THREE.Vector3(PAGE_W / 2, 0, 0), h: COVER_H },
+    read: { c: new THREE.Vector3(0, 0, 0), h: COVER_H },
   };
   setFrame(b, b.frame);
 }
 
 function setFrame(b, f) {
+  const F = b.F;
   b.frame = f;
   if (b.mixer) b.mixer.setTime(f / FPS);
   if (b.hinge) {
@@ -245,11 +269,14 @@ function setFrame(b, f) {
   }
   if (!b.centers) return;
   const { folded, open, read } = b.centers;
-  if (f <= F.open) _c.lerpVectors(folded, open, (f - F.folded) / (F.open - F.folded));
-  else if (f <= F.readFrom) _c.copy(open);
-  else if (f <= F.readTo) _c.lerpVectors(open, read, (f - F.readFrom) / (F.readTo - F.readFrom));
-  else if (f <= F.closeFrom) _c.copy(read);
-  else _c.lerpVectors(read, open, (f - F.closeFrom) / (F.closeTo - F.closeFrom));
+  let A = open, B = open, k = 0;
+  if (f <= F.open) [A, B, k] = [folded, open, (f - F.folded) / (F.open - F.folded)];
+  else if (f <= F.readFrom) [A, B] = [open, open];
+  else if (f <= F.readTo) [A, B, k] = [open, read, (f - F.readFrom) / (F.readTo - F.readFrom)];
+  else if (f <= F.closeFrom) [A, B] = [read, read];
+  else [A, B, k] = [read, open, (f - F.closeFrom) / (F.closeTo - F.closeFrom)];
+  _c.lerpVectors(A.c, B.c, k);
+  b.fitH = lerp(A.h, B.h, k);
   b.holder.position.set(-_c.x, -_c.y, 0);
 }
 
@@ -274,9 +301,13 @@ const SEG = 28;
 
 function buildReader(b) {
   const { cfg } = b;
+  const { w: PAGE_W, h: COVER_H, inner: INNER_H } = b.S;
+  const leftBase = cfg.leftBase ?? 2;
+  const first = cfg.firstLeaf ?? 3;
+  const rightBase = cfg.count - 1;
   const g = new THREE.Group();
   const mat = (n, side = THREE.FrontSide) =>
-    new THREE.MeshStandardMaterial({ map: pageTex(cfg, n), roughness: 0.85, side });
+    new THREE.MeshStandardMaterial({ map: pageTex(cfg, n), roughness: 0.85, side, alphaTest: 0.5 });
 
   const board = (n, x, z) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(PAGE_W, COVER_H), mat(n));
@@ -284,31 +315,47 @@ function buildReader(b) {
     g.add(m);
   };
   const leaves = [];
-  const L = (cfg.count - 4) / 2;
+  const L = (rightBase - first) / 2;
   const Z0 = 0.0012;
-  const DZ = 0.00035;
-  board(2, -PAGE_W / 2, Z0 - DZ);
-  board(cfg.count - 1, PAGE_W / 2, Z0 - DZ);
+  const DZ = L > 12 ? 0.00012 : 0.00035;
+  board(leftBase, -PAGE_W / 2, Z0 - DZ);
+  board(rightBase, PAGE_W / 2, Z0 - DZ);
 
   for (let i = 0; i < L; i++) {
     const geo = new THREE.PlaneGeometry(PAGE_W, INNER_H, SEG, 1);
     geo.translate(PAGE_W / 2, 0, 0);
-    const back = pageTex(cfg, 4 + 2 * i).clone();
-    back.wrapS = THREE.RepeatWrapping;
-    back.repeat.x = -1;
-    back.offset.x = 1;
-    back.needsUpdate = true;
-    const backMat = new THREE.MeshStandardMaterial({ map: back, roughness: 0.85, side: THREE.BackSide });
-    const front = new THREE.Mesh(geo, mat(3 + 2 * i));
-    const rear = new THREE.Mesh(geo, backMat);
-    g.add(front, rear);
-    const leaf = { geo, p: 0, zR: Z0 + (L - 1 - i) * DZ, zL: Z0 + i * DZ };
+    const frontMat = new THREE.MeshStandardMaterial({ color: "#e9e6df", roughness: 0.85 });
+    const backMat = new THREE.MeshStandardMaterial({ color: "#e9e6df", roughness: 0.85, side: THREE.BackSide });
+    g.add(new THREE.Mesh(geo, frontMat), new THREE.Mesh(geo, backMat));
+    const leaf = { geo, w: PAGE_W, p: 0, zR: Z0 + (L - 1 - i) * DZ, zL: Z0 + i * DZ, frontMat, backMat, pages: [first + 2 * i, first + 2 * i + 1], loaded: false };
     leaves.push(leaf);
     bendLeaf(leaf);
   }
   g.visible = false;
   b.holder.add(g);
-  return { group: g, leaves, k: 0, busy: false };
+  const r = { group: g, leaves, k: 0, busy: false, leftBase, first, rightBase };
+  loadLeaves(b, r);
+  return r;
+}
+
+// Carga las imágenes solo de las hojas cercanas a la página abierta
+function loadLeaves(b, r) {
+  for (let i = Math.max(0, r.k - 2); i < Math.min(r.leaves.length, r.k + 3); i++) {
+    const leaf = r.leaves[i];
+    if (leaf.loaded) continue;
+    leaf.loaded = true;
+    leaf.frontMat.map = pageTex(b.cfg, leaf.pages[0]);
+    const back = pageTex(b.cfg, leaf.pages[1]).clone();
+    back.wrapS = THREE.RepeatWrapping;
+    back.repeat.x = -1;
+    back.offset.x = 1;
+    back.needsUpdate = true;
+    leaf.backMat.map = back;
+    for (const m of [leaf.frontMat, leaf.backMat]) {
+      m.color.set("#ffffff");
+      m.needsUpdate = true;
+    }
+  }
 }
 
 // Curva de la hoja: el borde exterior se adelanta, como cuando se toma la página por la esquina
@@ -318,7 +365,7 @@ function bendLeaf(leaf) {
   const curl = 1.15 * Math.sin(Math.PI * p);
   const xs = new Float32Array(SEG + 1);
   const zs = new Float32Array(SEG + 1);
-  const ds = PAGE_W / SEG;
+  const ds = leaf.w / SEG;
   let x = 0;
   let z = 0;
   for (let s = 0; s <= SEG; s++) {
@@ -366,8 +413,8 @@ function flipTo(r, k, ms) {
 function updateReaderUi(b) {
   const r = b.reader;
   const n = b.cfg.count;
-  const left = r.k === 0 ? 2 : 2 * r.k + 2;
-  const right = r.k === r.leaves.length ? n - 1 : 2 * r.k + 3;
+  const left = r.k === 0 ? r.leftBase : r.first + 2 * r.k - 1;
+  const right = r.k === r.leaves.length ? r.rightBase : r.first + 2 * r.k;
   readerCount.textContent = `${left} – ${right}  /  ${n}`;
   readerNext.disabled = r.k >= r.leaves.length;
 }
@@ -379,13 +426,13 @@ let reading = null;
 
 async function unfold(b) {
   b.busy = true;
-  await play(b, F.folded, F.open);
+  await play(b, b.F.folded, b.F.open);
   b.busy = false;
 }
 
 async function refold(b) {
   b.busy = true;
-  await play(b, b.frame, F.folded);
+  await play(b, b.frame, b.F.folded);
   b.busy = false;
 }
 
@@ -394,8 +441,8 @@ async function read(b) {
   reading = b;
   document.documentElement.style.overflow = "hidden";
   b.reader ||= buildReader(b);
-  setFrame(b, F.readFrom);
-  await Promise.all([play(b, F.readFrom, F.readTo), tween(1500, (k) => (b.mix = ease(k)))]);
+  setFrame(b, b.F.readFrom);
+  await Promise.all([play(b, b.F.readFrom, b.F.readTo), tween(1500, (k) => (b.mix = ease(k)))]);
   b.model.visible = false;
   b.reader.group.visible = true;
   updateReaderUi(b);
@@ -411,12 +458,12 @@ async function closeReader() {
   await flipTo(b.reader, 0, 160);
   b.reader.group.visible = false;
   b.model.visible = true;
-  setFrame(b, F.readTo);
+  setFrame(b, b.F.readTo);
   await tween(1100, (k) => (b.mix = 1 - ease(k)));
-  setFrame(b, F.closeFrom);
-  await play(b, F.closeFrom, F.closeTo);
-  setFrame(b, F.open);
-  if (b.cfg.fold) await play(b, F.open, F.folded);
+  setFrame(b, b.F.closeFrom);
+  await play(b, b.F.closeFrom, b.F.closeTo);
+  setFrame(b, b.F.open);
+  if (b.cfg.fold) await play(b, b.F.open, b.F.folded);
   document.documentElement.style.overflow = "";
   reading = null;
   b.busy = false;
@@ -430,6 +477,7 @@ async function pageStep(step) {
   if (k < 0 || k > r.leaves.length) return;
   r.busy = true;
   const done = flipTo(r, k, 750);
+  loadLeaves(b, r);
   updateReaderUi(b);
   await done;
   r.busy = false;
@@ -474,8 +522,8 @@ function pick() {
 
 const actionFor = (b) => {
   if (!b || b.busy || reading) return "";
-  if (b.cfg.fold && b.frame <= F.folded + 0.01) return "abrir";
-  if (Math.abs(b.frame - F.open) < 0.01) return "leer";
+  if (b.cfg.fold && b.frame <= b.F.folded + 0.01) return b.cfg.firstLabel || "abrir";
+  if (Math.abs(b.frame - b.F.open) < 0.01) return "leer";
   return "";
 };
 
@@ -514,8 +562,8 @@ canvas.addEventListener("pointerup", (e) => {
   held = null;
   if (!b || grab.moved || performance.now() - grab.t > 450) return;
   const act = actionFor(b);
-  if (act === "abrir") unfold(b);
-  else if (act === "leer") read(b);
+  if (act === "leer") read(b);
+  else if (act) unfold(b);
 });
 canvas.addEventListener("pointercancel", () => (held = null));
 canvas.addEventListener("pointerleave", () => (hovered = null));
@@ -526,6 +574,11 @@ canvas.addEventListener("pointerleave", () => (hovered = null));
 let shownProject = -1;
 
 let gifTimer = null;
+
+// Evita viudas: una palabra corta (a, al, y, el, de, con…) nunca queda sola al final de la línea;
+// se pega con un espacio irrompible a la palabra que sigue.
+const noWidows = (html) =>
+  html.replace(/(?<=^|[\s>(«"])([\p{L}\p{N}]{1,3}[.,;:]?) +(?=[^\s<])/gu, "$1\u00a0");
 
 function renderCapsules(i) {
   const p = PROJECTS[i];
@@ -540,7 +593,7 @@ function renderCapsules(i) {
   capsulesEl.innerHTML = CAPSULES.map(
     (t) => `<div class="capsule">
       <button class="capsule__head" type="button">${t}</button>
-      <div class="capsule__body"><div class="capsule__inner"><div class="capsule__scroll">${info[t] || EMPTY_INFO}${gif(t)}</div></div></div>
+      <div class="capsule__body"><div class="capsule__inner"><div class="capsule__scroll">${noWidows(info[t] || EMPTY_INFO)}${gif(t)}</div></div></div>
     </div>`
   ).join("");
   clearInterval(gifTimer);
@@ -709,8 +762,9 @@ function layout() {
 }
 layout();
 
-const floatScale = () => (BOOK_SCREEN_H * VIEW_H) / COVER_H;
-const readScale = () => Math.min((READ_SCREEN_H * VIEW_H) / COVER_H, (0.9 * view.w) / (2 * PAGE_W));
+// tamaño flotando: el libro a BOOK_SCREEN_H de la pantalla, achicándose si el contenedor también debe caber
+const floatScale = (b) => Math.min((BOOK_SCREEN_H * VIEW_H) / b.S.h, (0.82 * VIEW_H) / (b.fitH || b.S.h));
+const readScale = (b) => Math.min((READ_SCREEN_H * VIEW_H) / b.S.h, (0.9 * view.w) / (2 * b.S.w));
 
 function frame() {
   requestAnimationFrame(frame);
@@ -760,7 +814,7 @@ function frame() {
     const d = f - b.i;
     b.outer.visible = Math.abs(d) < 1.15 && !!b.model;
     const isActive = pos > 0.5 && b.i === ai;
-    if (!isActive && b.cfg.fold && !b.busy && b.frame > F.folded && !reading) refold(b);
+    if (!isActive && b.cfg.fold && !b.busy && b.frame > b.F.folded && !reading) refold(b);
     if (!b.outer.visible) continue;
 
     if (b !== held) {
@@ -768,7 +822,7 @@ function frame() {
       b.ry += (Math.round(b.ry / (Math.PI * 2)) * Math.PI * 2 - b.ry) * 0.07;
     }
     const m = b.mix;
-    const s = lerp(floatScale(), readScale(), m);
+    const s = lerp(floatScale(b), readScale(b), m);
     const bob = Math.sin(time * 0.6 + b.phase) * 0.12 * sway * (1 - m);
     b.outer.position.set(0, d * VIEW_H * 1.1 + bob, 0);
     b.outer.rotation.set(

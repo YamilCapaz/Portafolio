@@ -6,19 +6,22 @@ Uso (con Blender o el módulo bpy):
   python hornear_glb.py archivo.blend salida.glb
 
 Tramos de la línea de tiempo (iguales en todos los libros):
-  1-40    abrir   (desdoblar; solo libros que se pliegan)
+  1-40    abrir   (desplegar / sacar del contenedor)
   60-100  leer    (abre la primera página)
-  120-160 cerrar  (la cierra)
+  120-160 cerrar  (la cierra)   ← Banksy usa 110-150: pásalo como "1-40,60-100,110-150"
 """
 import bpy, sys
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
+# último argumento opcional: tramos, p. ej. "1-40,60-100,110-150"
+RANGES = [(1, 40), (60, 100), (120, 160)]
+if argv and "-" in argv[-1] and not argv[-1].endswith((".glb", ".blend")):
+    RANGES = [tuple(int(x) for x in r.split("-")) for r in argv.pop().split(",")]
 if len(argv) == 2:
     bpy.ops.wm.open_mainfile(filepath=argv[0])
 out = argv[-1]
 
 STEP = 3
-RANGES = [(1, 40), (60, 100), (120, 160)]
 MAX_TEX = 1400          # ancho máximo de las texturas dentro del .glb
 EPS = 1e-6
 
@@ -32,6 +35,20 @@ for a, b in RANGES:
 REST = 40   # forma base: abierta y plana
 
 meshes = [o for o in scene.objects if o.type == "MESH"]
+
+# Las instancias de Geometry Nodes no se hornean solas: se "realizan" al final de cada grupo
+for ng in {m.node_group for o in meshes for m in o.modifiers if m.type == "NODES" and m.node_group}:
+    if any(n.bl_idname == "GeometryNodeRealizeInstances" for n in ng.nodes):
+        continue
+    gout = next(n for n in ng.nodes if n.bl_idname == "NodeGroupOutput")
+    link = next((l for l in ng.links if l.to_node == gout), None)
+    if not link:
+        continue
+    real = ng.nodes.new("GeometryNodeRealizeInstances")
+    src = link.from_socket
+    ng.links.remove(link)
+    ng.links.new(src, real.inputs[0])
+    ng.links.new(real.outputs[0], gout.inputs[0])
 
 
 def coords_at(ob, f):
@@ -103,7 +120,7 @@ for img in bpy.data.images:
 for ob in [o for o in scene.objects if o.type in {"CAMERA", "LIGHT"}]:
     bpy.data.objects.remove(ob)
 
-scene.frame_start, scene.frame_end = 1, 160
+scene.frame_start, scene.frame_end = 1, RANGES[-1][1]
 bpy.ops.export_scene.gltf(
     filepath=out,
     export_format="GLB",
