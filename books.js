@@ -22,9 +22,8 @@ const PROJECTS = [
     count: 16,
     size: { w: 0.21, h: 0.274, inner: 0.254 },
     // Solidify copia el UV de la cara superior a la inferior: esas caras se ven en espejo.
-    // Plano.004: portada duplicada (con su cara superior en espejo) que peleaba con Plano.
-    // Plano.001: bloque interior sin material, 0,01 mm bajo la primera página: asomaba en gris.
-    hide: ["Plano.004", "Plano.001"],
+    // (Plano.004, portada duplicada, y Plano.001, bloque gris bajo la primera página, se quitaron
+    //  del glb con tools/blender/quitar_nodos.mjs; si se exporta de nuevo, quitarlos otra vez o ponerlos en hide)
     flipMaps: ["Material.003", "Material.005"],
     // tapas (portada/guarda y contraportada): cada cara se ve solo desde su lado, para que
     // la guarda nunca se cuele a través de la portada al cerrar (y viceversa).
@@ -134,7 +133,7 @@ const scrollPos = () => (scrollY - introEnd()) / innerHeight; // 0 = PROYECTOS, 
 // escena
 // =====================================================================================
 const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); // en retina 2× cuesta casi el doble y no se nota
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(FOV, 1, 8, 40); // near/far ajustados: más precisión de profundidad entre hojas
 camera.position.z = VIEW_H / 2 / Math.tan(THREE.MathUtils.degToRad(FOV / 2));
@@ -145,12 +144,33 @@ scene.add(key);
 const view = { w: VIEW_H };
 const _c = new THREE.Vector3();
 
-const texLoader = new THREE.TextureLoader();
+// Las imágenes se decodifican fuera del hilo principal (ImageBitmap): pasar páginas no se traba.
+const bmpLoader = new THREE.ImageBitmapLoader();
+bmpLoader.setOptions({ imageOrientation: "flipY", premultiplyAlpha: "none" });
+const ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 const loadTex = (src) => {
-  const t = texLoader.load(src);
+  const t = new THREE.Texture();
+  t.flipY = false; // ya viene volteada
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  t.anisotropy = ANISO;
+  bmpLoader.load(src, (bmp) => {
+    t.image = bmp;
+    t.needsUpdate = true;
+    renderer.initTexture(t); // se sube a la GPU apenas llega, no en medio de una animación
+  });
   return t;
+};
+
+// Dorso de una hoja: la misma textura leída en espejo desde el shader (sin duplicarla en la GPU).
+const flipU = (m) => {
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace(
+      "#include <map_fragment>",
+      THREE.ShaderChunk.map_fragment.replace("texture2D( map, vMapUv )", "texture2D( map, vec2( 1.0 - vMapUv.x, vMapUv.y ) )")
+    );
+  };
+  m.customProgramCacheKey = () => "flipU";
+  return m;
 };
 
 const mirrorX = (t) => {
@@ -257,7 +277,7 @@ function loadModel(b) {
         if (b.cfg.frontOnly?.includes(o.material.name)) o.material.side = THREE.FrontSide;
         if (b.cfg.hideFolded?.includes(o.material.name)) (b.hideFolded ||= []).push(o);
         o.frustumCulled = false;
-        if (o.material.map) o.material.map.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        if (o.material.map) o.material.map.anisotropy = ANISO;
       }
     });
     // centro del libro en cada estado, para mantenerlo centrado mientras se pliega y abre
@@ -386,7 +406,7 @@ function buildReader(b) {
     const geo = new THREE.PlaneGeometry(PAGE_W, INNER_H, SEG, 1);
     geo.translate(PAGE_W / 2, 0, 0);
     const frontMat = new THREE.MeshStandardMaterial({ color: "#e9e6df", roughness: 0.85 });
-    const backMat = new THREE.MeshStandardMaterial({ color: "#e9e6df", roughness: 0.85, side: THREE.BackSide });
+    const backMat = flipU(new THREE.MeshStandardMaterial({ color: "#e9e6df", roughness: 0.85, side: THREE.BackSide }));
     g.add(new THREE.Mesh(geo, frontMat), new THREE.Mesh(geo, backMat));
     const leaf = { geo, w: PAGE_W, p: 0, zR: Z0 + (L - 1 - i) * DZ, zL: Z0 + i * DZ, frontMat, backMat, pages: [first + 2 * i, first + 2 * i + 1], loaded: false };
     leaves.push(leaf);
@@ -406,8 +426,7 @@ function loadLeaves(b, r) {
     if (leaf.loaded) continue;
     leaf.loaded = true;
     leaf.frontMat.map = pageTex(b.cfg, leaf.pages[0]);
-    const back = mirrorX(pageTex(b.cfg, leaf.pages[1]).clone());
-    leaf.backMat.map = back;
+    leaf.backMat.map = pageTex(b.cfg, leaf.pages[1]);
     for (const m of [leaf.frontMat, leaf.backMat]) {
       m.color.set("#ffffff");
       m.needsUpdate = true;
@@ -581,11 +600,35 @@ const toNdc = (e) => {
   ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
 };
 
+// Detección del cursor contra una caja ajustada al libro en su estado actual (en el espacio del
+// libro, así sigue su giro). Un raycast sobre las mallas deformadas recorría ~30 mil caras por cuadro.
+const _inv = new THREE.Matrix4();
+const _m4 = new THREE.Matrix4();
+const _v = new THREE.Vector3();
+const _lray = new THREE.Ray();
+function hitBox(b) {
+  const key = `${b.frame}|${b.mix}|${b.reader?.group.visible}`;
+  if (b._boxKey === key) return b._box;
+  b._boxKey = key;
+  b.outer.updateMatrixWorld(true);
+  _inv.copy(b.outer.matrixWorld).invert();
+  const box = (b._box ||= new THREE.Box3()).makeEmpty();
+  b.outer.traverseVisible((o) => {
+    if (!o.isMesh) return;
+    _m4.multiplyMatrices(_inv, o.matrixWorld);
+    const n = o.geometry.attributes.position.count;
+    const step = Math.max(1, Math.floor(n / 600));
+    for (let i = 0; i < n; i += step) box.expandByPoint(o.getVertexPosition(i, _v).applyMatrix4(_m4));
+  });
+  return box;
+}
 function pick() {
   const b = activeBook();
   if (!b || !b.model || !b.outer.visible) return null;
   ray.setFromCamera(ndc, camera);
-  return ray.intersectObject(b.outer, true).length ? b : null;
+  const box = hitBox(b);
+  _inv.copy(b.outer.matrixWorld).invert();
+  return _lray.copy(ray.ray).applyMatrix4(_inv).intersectsBox(box) ? b : null;
 }
 
 const actionFor = (b) => {
@@ -723,7 +766,11 @@ function layoutWheel() {
 }
 const onWheel = (a, extra = "") =>
   `translate3d(${(wheel.cx + wheel.r * Math.sin(a)).toFixed(1)}px, ${(wheel.cy - wheel.r * Math.cos(a)).toFixed(1)}px, 0) rotate(${a.toFixed(4)}rad)${extra}`;
+let wheelDrawn = "";
 function drawWheel(tf, ai) {
+  const key = `${tf.toFixed(4)}|${ai}|${wheel.step}`;
+  if (key === wheelDrawn) return; // sin cambios: no tocar el DOM
+  wheelDrawn = key;
   tlItems.forEach((el, i) => {
     const a = (i - tf) * wheel.step;
     el.style.transform = onWheel(a, " translate(-50%, -6.5px)");
