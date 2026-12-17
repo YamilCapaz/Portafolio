@@ -62,7 +62,18 @@ const PROJECTS = [
     leftBaseMirror: true, // en el lector la hoja calada se ve por detrás, como en el modelo
     firstLeaf: 1,
     frames: { closeFrom: 110, closeTo: 150 },
-    info: {},
+    info: {
+      FUNDAMENTO: `
+        <p>Proyecto académico que consistió en desarrollar un libro de artista a partir de la elección de un artista y su universo visual. El encargo establecía un mínimo de páginas y exigía definir cuidadosamente el formato de la publicación, considerando que sus dimensiones y características debían relacionarse con el artista seleccionado.</p>`,
+      CONCEPTO: `
+        <p>La propuesta se construyó a partir de las sensaciones que transmite la evolución de Thierry Guetta. El libro comienza con una composición saturada, cargada de textos y elementos desordenados, buscando representar su obsesión inicial por registrar todo lo que lo rodea.</p>
+        <p>A medida que avanza, la publicación pierde densidad y adquiere mayor espacio y libertad en su composición, reflejando un cambio en su forma de relacionarse con el arte. Así, la transformación del personaje se traduce en una experiencia de lectura que pasa de lo abrumador a lo liviano y desestructurado.</p>`,
+      DESARROLLO: `
+        <p>Una de las principales decisiones fue crear un contenedor inspirado en un marco fotográfico, pensado para guardar y presentar el libro. Este elemento hace referencia a la obra de Banksy que se autodestruyó durante una subasta, incorporando esa acción como parte de la experiencia de la publicación.</p>
+        <p>En la portada, el título fue calado para generar una sensación de fragmentación y destrucción, dejando ver el interior del libro. Además, la publicación se extrae desde la parte inferior del contenedor, retomando el gesto de la obra de Banksy y convirtiendo el acto de sacar el libro en una parte del concepto.</p>`,
+    },
+    // video al final de DESARROLLO, en bucle; se detiene con el cursor encima (como el gif de Rupta)
+    video: { capsule: "DESARROLLO", src: "assets/banksy/desarrollo.mp4", poster: "assets/banksy/desarrollo.jpg", ratio: "466 / 376" },
   },
   { name: "Proyecto 3", color: "#f2efe8", count: 16, info: {} },
   { name: "Proyecto 4", color: "#d9d9d9", count: 16, info: {} },
@@ -628,6 +639,8 @@ function renderCapsules(i) {
           { length: p.gif.count },
           (_, k) => `<img src="${p.gif.dir}${k + 1}.jpg" alt="" loading="lazy" draggable="false"${k ? "" : ' class="is-on"'}>`
         ).join("")}</div>`
+      : p.video && p.video.capsule === t
+      ? `<div class="capsule__gif capsule__video" style="aspect-ratio:${p.video.ratio}"><video src="${p.video.src}" poster="${p.video.poster}" muted loop playsinline autoplay preload="metadata"></video></div>`
       : "";
   introText.innerHTML = noWidows(info[INTRO] || EMPTY_INFO);
   introText.scrollTop = 0;
@@ -638,6 +651,12 @@ function renderCapsules(i) {
     </div>`
   ).join("");
   clearInterval(gifTimer);
+  const vid = capsulesEl.querySelector(".capsule__video video");
+  if (vid) {
+    vid.addEventListener("pointerenter", () => vid.pause());
+    vid.addEventListener("pointerleave", () => vid.play().catch(() => {}));
+    return;
+  }
   const box = capsulesEl.querySelector(".capsule__gif");
   if (!box) return;
   let paused = false;
