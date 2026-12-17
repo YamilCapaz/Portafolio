@@ -10,6 +10,7 @@ Tramos de la línea de tiempo (iguales en todos los libros):
   60-100  leer    (abre la primera página)
   120-160 cerrar  (la cierra)   ← Banksy usa 110-150: pásalo como "1-40,60-100,110-150"
 """
+import os
 import bpy, sys
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
@@ -21,7 +22,7 @@ if len(argv) == 2:
     bpy.ops.wm.open_mainfile(filepath=argv[0])
 out = argv[-1]
 
-STEP = 3
+STEP = int(os.environ.get("PASO", 3))  # cada cuántos fotogramas se guarda una forma (1 = todos: sin atajos en los giros)
 MAX_TEX = 1400          # ancho máximo de las texturas dentro del .glb
 EPS = 1e-6
 

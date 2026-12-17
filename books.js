@@ -21,19 +21,17 @@ const PROJECTS = [
     pages: "assets/rupta/web/",
     count: 16,
     size: { w: 0.21, h: 0.274, inner: 0.254 },
-    // Plano.004 duplica la portada (con su cara superior en espejo) y peleaba con Plano.
     // Solidify copia el UV de la cara superior a la inferior: esas caras se ven en espejo.
-    hide: ["Plano.004"],
-    // las capas están a 0,03 mm: en algunas GPU el interior asomaba por la tapa. Se da prioridad de
-    // profundidad a las tapas y se empuja hacia atrás lo que siempre queda entre ellas.
-    // (por material; el bloque blanco interior no tiene material y va por su nombre de malla)
-    depthBias: {
-      front: ["Material.002"], // solo la portada: las demás capas están a milímetros
-      back: ["Material.006"],
-      // Plano.001 es un bloque sin material 0,01 mm bajo la primera página: va aún más atrás
-      deep: ["Plano001"],
-    },
+    // Plano.004: portada duplicada (con su cara superior en espejo) que peleaba con Plano.
+    // Plano.001: bloque interior sin material, 0,01 mm bajo la primera página: asomaba en gris.
+    hide: ["Plano.004", "Plano.001"],
     flipMaps: ["Material.003", "Material.005"],
+    // tapas (portada/guarda y contraportada): cada cara se ve solo desde su lado, para que
+    // la guarda nunca se cuele a través de la portada al cerrar (y viceversa).
+    frontOnly: ["Material.002", "Material.003", "Material.004", "Material.005"],
+    // primera página: en el pliegue (fotogramas 19–32) atraviesa la portada; mientras el
+    // libro está plegado queda tapada, así que se oculta hasta que está abierto.
+    hideFolded: ["Material.006"],
     info: {
       FUNDAMENTO: `
         <p>Proyecto académico que consistió en desarrollar un sistema gráfico para una publicación editorial, tomando como base teórica el libro <em>Autonomía y Diseño</em>, de Arturo Escobar.</p>
@@ -241,20 +239,6 @@ function loadModel(b) {
     // cada objeto trae su propio clip; sin bucle: pasado su último fotograma se queda quieto
     // (antes la salida de la caja, de 40 fotogramas, se repetía durante el cierre y el libro saltaba)
     b.actions = gltf.animations.map((clip) => b.mixer.clipAction(clip).play());
-    // prioridad de profundidad por capa (nombre de material o de malla)
-    const bias = b.cfg.depthBias;
-    if (bias) {
-      const set = (names, f, u) => {
-        model.traverse((o) => {
-          if (!o.isMesh || !(names.includes(o.material.name) || names.includes(o.name))) return;
-          o.material = o.material.clone();
-          Object.assign(o.material, { polygonOffset: true, polygonOffsetFactor: f, polygonOffsetUnits: u });
-        });
-      };
-      set(bias.front, -1, -6);
-      set(bias.back, 1, 6);
-      if (bias.deep) set(bias.deep, 3, 24);
-    }
     const hide = [];
     const hideNames = (b.cfg.hide || []).map(THREE.PropertyBinding.sanitizeNodeName); // three quita los puntos
     model.traverse((o) => hideNames.includes(o.name) && hide.push(o));
@@ -270,6 +254,8 @@ function loadModel(b) {
           o.material.map = mirrorX(o.material.map.clone());
           o.material.userData.flipped = true;
         }
+        if (b.cfg.frontOnly?.includes(o.material.name)) o.material.side = THREE.FrontSide;
+        if (b.cfg.hideFolded?.includes(o.material.name)) (b.hideFolded ||= []).push(o);
         o.frustumCulled = false;
         if (o.material.map) o.material.map.anisotropy = renderer.capabilities.getMaxAnisotropy();
       }
@@ -337,6 +323,7 @@ function setFrame(b, f) {
   const F = b.F;
   b.frame = f;
   if (b.mixer) seek(b, f);
+  if (b.hideFolded) for (const o of b.hideFolded) o.visible = f >= F.open;
   if (b.hinge) {
     const p = f <= F.readFrom ? 0 : f <= F.readTo ? (f - F.readFrom) / (F.readTo - F.readFrom) : f <= F.closeFrom ? 1 : 1 - (f - F.closeFrom) / (F.closeTo - F.closeFrom);
     b.hinge.rotation.y = -Math.PI * clamp(p, 0, 1);
