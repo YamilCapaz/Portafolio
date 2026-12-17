@@ -28,8 +28,10 @@ const PROJECTS = [
     // profundidad a las tapas y se empuja hacia atrás lo que siempre queda entre ellas.
     // (por material; el bloque blanco interior no tiene material y va por su nombre de malla)
     depthBias: {
-      front: ["Material.001", "Material.002", "Material.003", "Material.004", "Material.005"],
-      back: ["Material.006", "Plano001"],
+      front: ["Material.002"], // solo la portada: las demás capas están a milímetros
+      back: ["Material.006"],
+      // Plano.001 es un bloque sin material 0,01 mm bajo la primera página: va aún más atrás
+      deep: ["Plano001"],
     },
     flipMaps: ["Material.003", "Material.005"],
     info: {
@@ -251,6 +253,7 @@ function loadModel(b) {
       };
       set(bias.front, -1, -6);
       set(bias.back, 1, 6);
+      if (bias.deep) set(bias.deep, 3, 24);
     }
     const hide = [];
     const hideNames = (b.cfg.hide || []).map(THREE.PropertyBinding.sanitizeNodeName); // three quita los puntos
