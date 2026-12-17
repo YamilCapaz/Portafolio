@@ -252,15 +252,49 @@ body::-webkit-scrollbar {
 }
 
 /* ---------- cápsulas (izquierda) ---------- */
-.capsules {
+/* ---------- texto introductorio (izquierda) ---------- */
+.intro-text {
   position: absolute;
   left: clamp(24px, 4vw, 64px);
-  top: 50%;
-  transform: translateY(-50%);
-  width: clamp(300px, 30vw, 440px);
+  top: 22vh;
+  width: clamp(260px, 25vw, 380px);
+  max-height: 56vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 10px;
+  color: #ffffff;
+  font: 400 14px/1.6 "Helvetica Neue", Helvetica, Arial, sans-serif;
+  text-wrap: pretty;
+  hyphens: none;
+  z-index: 3;
+  opacity: 0;
+  pointer-events: none;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff transparent;
+}
+
+.intro-text p {
+  margin: 0 0 12px;
+}
+
+.intro-text::-webkit-scrollbar {
+  width: 3px;
+}
+
+.intro-text::-webkit-scrollbar-thumb {
+  background: #ffffff;
+  border-radius: 3px;
+}
+
+/* ---------- cápsulas (derecha, a la altura del borde superior del libro) ---------- */
+.capsules {
+  position: absolute;
+  right: clamp(24px, 4vw, 64px);
+  top: 22vh;
+  width: clamp(280px, 26vw, 400px);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 18px;
   z-index: 3;
   pointer-events: none;
   opacity: 0;
@@ -275,8 +309,7 @@ body::-webkit-scrollbar {
   transition: background-color 0.25s ease, color 0.25s ease;
 }
 
-.capsule:hover,
-.capsule--open {
+.capsule:hover {
   background-color: #ffffff;
   color: #000000;
 }
@@ -284,7 +317,7 @@ body::-webkit-scrollbar {
 .capsule__head {
   display: block;
   width: 100%;
-  padding: 11px 22px;
+  padding: 22px 26px;
   border: 0;
   background: none;
   color: inherit;
@@ -299,7 +332,8 @@ body::-webkit-scrollbar {
   transition: grid-template-rows 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.capsule--open .capsule__body {
+/* se despliega al acercar el cursor y vuelve a su lugar al salir */
+.capsule:hover .capsule__body {
   grid-template-rows: 1fr;
 }
 
@@ -313,7 +347,7 @@ body::-webkit-scrollbar {
   max-height: min(52vh, 460px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0 16px 16px 22px;
+  padding: 0 18px 20px 26px;
   margin-right: 6px;
   font: 400 13px/1.55 "Helvetica Neue", Helvetica, Arial, sans-serif;
   text-wrap: pretty;
@@ -373,44 +407,52 @@ body::-webkit-scrollbar {
   margin-top: 10px;
 }
 
-/* ---------- línea de tiempo (derecha) ---------- */
+/* ---------- carrusel de proyectos (abajo): rueda convexa que gira sobre un eje oculto ---------- */
 .timeline {
   position: absolute;
-  right: clamp(24px, 4vw, 64px);
-  top: 0;
+  left: 0;
+  right: 0;
   bottom: 0;
-  width: 170px;
+  height: 150px;
+  overflow: hidden;
   z-index: 3;
   pointer-events: none;
   opacity: 0;
-  -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
-  mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 28%, #000 72%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 28%, #000 72%, transparent);
 }
 
 .timeline__track {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  will-change: transform;
+  inset: 0;
 }
 
-.timeline__track::before {
-  content: "";
+.timeline__arc {
   position: absolute;
-  left: 6px;
-  top: -100vh;
-  bottom: -100vh;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.timeline__tick {
+  position: absolute;
+  left: 0;
+  top: 0;
   width: 1px;
-  background: rgba(255, 255, 255, 0.35);
+  height: 7px;
+  margin: -3.5px 0 0 -0.5px;
+  background: rgba(255, 255, 255, 0.45);
+  will-change: transform;
 }
 
 .timeline__item {
   position: absolute;
   left: 0;
+  top: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   padding: 0;
   border: 0;
   background: none;
@@ -418,8 +460,8 @@ body::-webkit-scrollbar {
   font: 500 13px/1 "Helvetica Neue", Helvetica, Arial, sans-serif;
   letter-spacing: 0.04em;
   white-space: nowrap;
-  transform: translateY(-50%);
   pointer-events: auto;
+  will-change: transform;
 }
 
 .timeline__dot {
@@ -574,6 +616,8 @@ body.is-dark .cursor::after {
   body,
   .stage,
   .capsules button,
+  .capsule,
+  .intro-text,
   .timeline button,
   .reader-ui button {
     cursor: none;

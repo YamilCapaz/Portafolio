@@ -52,12 +52,13 @@ const PROJECTS = [
     model: "models/banksy.glb",
     fold: true, // empieza dentro del contenedor
     firstLabel: "sacar",
-    pages: "assets/banksy/web/",
+    pages: "assets/banksy/couche/", // papel couché con sombra de lomo (originales planos en assets/banksy/web/)
+    paper: "assets/banksy/couche/papel.jpg", // misma textura para la hoja calada del modelo
     count: 48,
     size: { w: 0.1778, h: 0.2159, inner: 0.2159 },
     // lector: 0 (calada, vista por detrás) | 1 · luego 2|3 … 46|47 · 48 contratapa fija
     leftBase: 0,
-    leftBaseSrc: "assets/banksy/web/0.png",
+    leftBaseSrc: "assets/banksy/couche/0.png",
     leftBaseMirror: true, // en el lector la hoja calada se ve por detrás, como en el modelo
     firstLeaf: 1,
     frames: { closeFrom: 110, closeTo: 150 },
@@ -65,8 +66,11 @@ const PROJECTS = [
   },
   { name: "Proyecto 3", color: "#f2efe8", count: 16, info: {} },
   { name: "Proyecto 4", color: "#d9d9d9", count: 16, info: {} },
+  { name: "Proyecto 5", color: "#e6e1d6", count: 16, info: {} },
 ];
-const CAPSULES = ["FUNDAMENTO", "CONCEPTO", "DESARROLLO"];
+// FUNDAMENTO va como texto introductorio a la izquierda; las cápsulas de la derecha son estas dos
+const INTRO = "FUNDAMENTO";
+const CAPSULES = ["CONCEPTO", "DESARROLLO"];
 const GIF_MS = 1200;
 const EMPTY_INFO = "Contenido próximamente.";
 
@@ -93,6 +97,7 @@ const section = $("projects-section");
 const canvas = $("books");
 const intro = $("projects-intro");
 const capsulesEl = $("capsules");
+const introText = $("intro-text");
 const timeline = $("timeline");
 const track = $("timeline-track");
 const readerUi = $("reader-ui");
@@ -220,6 +225,11 @@ function loadModel(b) {
     hide.forEach((o) => o.removeFromParent());
     model.traverse((o) => {
       if (o.isMesh) {
+        if (b.cfg.paper && o.material.name === "Papel blanco") {
+          o.material.map = loadTex(b.cfg.paper);
+          o.material.color.set("#ffffff");
+          o.material.needsUpdate = true;
+        }
         if (b.cfg.flipMaps?.includes(o.material.name) && o.material.map && !o.material.userData.flipped) {
           o.material.map = mirrorX(o.material.map.clone());
           o.material.userData.flipped = true;
@@ -619,6 +629,8 @@ function renderCapsules(i) {
           (_, k) => `<img src="${p.gif.dir}${k + 1}.jpg" alt="" loading="lazy" draggable="false"${k ? "" : ' class="is-on"'}>`
         ).join("")}</div>`
       : "";
+  introText.innerHTML = noWidows(info[INTRO] || EMPTY_INFO);
+  introText.scrollTop = 0;
   capsulesEl.innerHTML = CAPSULES.map(
     (t) => `<div class="capsule">
       <button class="capsule__head" type="button">${t}</button>
@@ -640,20 +652,49 @@ function renderCapsules(i) {
     imgs[k].classList.add("is-on");
   }, GIF_MS);
 }
-capsulesEl.addEventListener("click", (e) => {
-  const cap = e.target.closest(".capsule");
-  if (!cap) return;
-  const open = !cap.classList.contains("capsule--open");
-  capsulesEl.querySelectorAll(".capsule--open").forEach((c) => c.classList.remove("capsule--open"));
-  cap.classList.toggle("capsule--open", open);
-});
-
-const GAP = 74;
-track.innerHTML = PROJECTS.map(
-  (p, i) =>
-    `<button class="timeline__item" type="button" data-i="${i}" style="top:${i * GAP}px"><span class="timeline__dot"></span><span>${p.name}</span></button>`
-).join("");
-const tlItems = [...track.children];
+// carrusel inferior: los proyectos van sobre una rueda convexa cuyo eje queda bajo la pantalla
+const TICKS = 4; // marcas por cada tramo entre proyectos
+const tickRange = [-3 * TICKS, (N + 2) * TICKS];
+track.innerHTML =
+  '<div class="timeline__arc"></div>' +
+  Array.from({ length: tickRange[1] - tickRange[0] + 1 }, (_, k) =>
+    (k + tickRange[0]) % TICKS ? `<span class="timeline__tick" data-k="${k + tickRange[0]}"></span>` : ""
+  ).join("") +
+  PROJECTS.map(
+    (p, i) =>
+      `<button class="timeline__item" type="button" data-i="${i}"><span class="timeline__dot"></span><span>${p.name}</span></button>`
+  ).join("");
+const tlArc = track.querySelector(".timeline__arc");
+const tlItems = [...track.querySelectorAll(".timeline__item")];
+const tlTicks = [...track.querySelectorAll(".timeline__tick")];
+const wheel = { w: 0, r: 0, cx: 0, cy: 0, step: 0 };
+function layoutWheel() {
+  wheel.w = timeline.clientWidth;
+  wheel.r = Math.max(wheel.w * 0.95, 1100);
+  wheel.cx = wheel.w / 2;
+  wheel.cy = 40 + wheel.r; // la cima de la rueda queda a 40 px del borde superior de la barra
+  wheel.step = 200 / wheel.r; // 200 px de arco entre proyectos
+  Object.assign(tlArc.style, {
+    left: `${wheel.cx - wheel.r}px`,
+    top: `${wheel.cy - wheel.r}px`,
+    width: `${wheel.r * 2}px`,
+    height: `${wheel.r * 2}px`,
+  });
+}
+const onWheel = (a, extra = "") =>
+  `translate3d(${(wheel.cx + wheel.r * Math.sin(a)).toFixed(1)}px, ${(wheel.cy - wheel.r * Math.cos(a)).toFixed(1)}px, 0) rotate(${a.toFixed(4)}rad)${extra}`;
+function drawWheel(tf, ai) {
+  tlItems.forEach((el, i) => {
+    const a = (i - tf) * wheel.step;
+    el.style.transform = onWheel(a, " translate(-50%, -6.5px)");
+    el.style.opacity = String(clamp(1 - Math.abs(i - tf) * 0.38, 0.2, 1));
+    el.classList.toggle("timeline__item--active", i === ai);
+  });
+  tlTicks.forEach((el) => {
+    const a = (el.dataset.k / TICKS - tf) * wheel.step;
+    el.style.transform = onWheel(a);
+  });
+}
 track.addEventListener("click", (e) => {
   const item = e.target.closest(".timeline__item");
   if (!item || reading) return;
@@ -813,6 +854,7 @@ function layout() {
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   view.w = VIEW_H * camera.aspect;
+  layoutWheel();
 }
 layout();
 
@@ -846,11 +888,16 @@ function frame() {
   if (introK < 0.7) drawGrains(time);
 
   const mix = reading ? reading.mix : 0;
-  const uiK = clamp((pos - 0.45) / 0.4, 0, 1) * (1 - mix);
+  // texto y cápsulas se apagan mientras los libros se cruzan y vuelven con el siguiente proyecto
+  const between = 1 - smoothstep(Math.abs(f - Math.round(f)), 0.06, 0.28);
+  const uiK = clamp((pos - 0.45) / 0.4, 0, 1) * (1 - mix) * (pos > 0.75 ? between : 1);
+  const wheelK = clamp((pos - 0.45) / 0.4, 0, 1) * (1 - mix);
   capsulesEl.style.opacity = uiK.toFixed(3);
-  timeline.style.opacity = uiK.toFixed(3);
+  timeline.style.opacity = wheelK.toFixed(3);
   capsulesEl.style.pointerEvents = uiK > 0.5 ? "auto" : "none";
-  timeline.style.pointerEvents = uiK > 0.5 ? "auto" : "none";
+  introText.style.opacity = uiK.toFixed(3);
+  introText.style.pointerEvents = uiK > 0.5 ? "auto" : "none";
+  timeline.style.pointerEvents = wheelK > 0.5 ? "auto" : "none";
 
   const ai = activeIndex();
   if (ai !== shownProject) {
@@ -858,11 +905,7 @@ function frame() {
     renderCapsules(ai);
   }
   const tf = clamp(f, 0, N - 1);
-  track.style.transform = `translate3d(0, ${(-tf * GAP).toFixed(1)}px, 0)`;
-  tlItems.forEach((el, i) => {
-    el.classList.toggle("timeline__item--active", i === ai);
-    el.style.opacity = String(clamp(1 - Math.abs(i - tf) * 0.45, 0.25, 1));
-  });
+  drawWheel(tf, ai);
 
   for (const b of books) {
     const d = f - b.i;
@@ -878,7 +921,8 @@ function frame() {
     const m = b.mix;
     const s = lerp(floatScale(b), readScale(b), m);
     const bob = Math.sin(time * 0.6 + b.phase) * 0.12 * sway * (1 - m);
-    b.outer.position.set(0, d * VIEW_H * 1.1 + bob, 0);
+    // los libros van en fila: al bajar con el scroll, el actual sale por la izquierda y el siguiente entra por la derecha
+    b.outer.position.set(-d * view.w * 0.8, bob, 0);
     b.outer.rotation.set(
       (b.rx + Math.cos(time * 0.5 + b.phase) * 0.05 * sway) * (1 - m),
       (b.ry - 0.28 + Math.sin(time * 0.4 + b.phase) * 0.08 * sway) * (1 - m),
