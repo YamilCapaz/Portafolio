@@ -24,6 +24,13 @@ const PROJECTS = [
     // Plano.004 duplica la portada (con su cara superior en espejo) y peleaba con Plano.
     // Solidify copia el UV de la cara superior a la inferior: esas caras se ven en espejo.
     hide: ["Plano.004"],
+    // las capas están a 0,03 mm: en algunas GPU el interior asomaba por la tapa. Se da prioridad de
+    // profundidad a las tapas y se empuja hacia atrás lo que siempre queda entre ellas.
+    // (por material; el bloque blanco interior no tiene material y va por su nombre de malla)
+    depthBias: {
+      front: ["Material.001", "Material.002", "Material.003", "Material.004", "Material.005"],
+      back: ["Material.006", "Plano001"],
+    },
     flipMaps: ["Material.003", "Material.005"],
     info: {
       FUNDAMENTO: `
@@ -229,7 +236,22 @@ function loadModel(b) {
     b.holder.add(model);
     b.model = model;
     b.mixer = new THREE.AnimationMixer(model);
-    for (const clip of gltf.animations) b.mixer.clipAction(clip).play();
+    // cada objeto trae su propio clip; sin bucle: pasado su último fotograma se queda quieto
+    // (antes la salida de la caja, de 40 fotogramas, se repetía durante el cierre y el libro saltaba)
+    b.actions = gltf.animations.map((clip) => b.mixer.clipAction(clip).play());
+    // prioridad de profundidad por capa (nombre de material o de malla)
+    const bias = b.cfg.depthBias;
+    if (bias) {
+      const set = (names, f, u) => {
+        model.traverse((o) => {
+          if (!o.isMesh || !(names.includes(o.material.name) || names.includes(o.name))) return;
+          o.material = o.material.clone();
+          Object.assign(o.material, { polygonOffset: true, polygonOffsetFactor: f, polygonOffsetUnits: u });
+        });
+      };
+      set(bias.front, -1, -6);
+      set(bias.back, 1, 6);
+    }
     const hide = [];
     const hideNames = (b.cfg.hide || []).map(THREE.PropertyBinding.sanitizeNodeName); // three quita los puntos
     model.traverse((o) => hideNames.includes(o.name) && hide.push(o));
@@ -251,7 +273,7 @@ function loadModel(b) {
     });
     // centro del libro en cada estado, para mantenerlo centrado mientras se pliega y abre
     const centerAt = (f, onlyBook) => {
-      b.mixer.setTime(f / FPS);
+      seek(b, f);
       b.holder.updateMatrixWorld(true);
       const box = new THREE.Box3();
       const inv = b.holder.matrixWorld.clone().invert();
@@ -302,10 +324,16 @@ function makePlaceholder(b) {
   setFrame(b, b.frame);
 }
 
+function seek(b, f) {
+  const t = f / FPS;
+  for (const a of b.actions) a.time = clamp(t, 0, a.getClip().duration);
+  b.mixer.update(0);
+}
+
 function setFrame(b, f) {
   const F = b.F;
   b.frame = f;
-  if (b.mixer) b.mixer.setTime(f / FPS);
+  if (b.mixer) seek(b, f);
   if (b.hinge) {
     const p = f <= F.readFrom ? 0 : f <= F.readTo ? (f - F.readFrom) / (F.readTo - F.readFrom) : f <= F.closeFrom ? 1 : 1 - (f - F.closeFrom) / (F.closeTo - F.closeFrom);
     b.hinge.rotation.y = -Math.PI * clamp(p, 0, 1);
@@ -480,7 +508,10 @@ async function refold(b) {
   b.busy = false;
 }
 
+const wrapAngle = (a) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
+
 async function read(b) {
+  b.ry = wrapAngle(b.ry);
   b.busy = true;
   reading = b;
   document.documentElement.style.overflow = "hidden";
@@ -717,24 +748,79 @@ function drawWheel(tf, ai) {
 track.addEventListener("click", (e) => {
   const item = e.target.closest(".timeline__item");
   if (!item || reading) return;
-  scrollTo({ top: introEnd() + (Number(item.dataset.i) + 1) * innerHeight, behavior: "smooth" });
+  goTo(Number(item.dataset.i) + 1);
 });
 
 // =====================================================================================
 // scroll con imán: al soltar se acomoda al libro más cercano
 // =====================================================================================
+// Navegación por pasos: un gesto corto de rueda o trackpad (vertical u horizontal) pasa al libro
+// siguiente o anterior, y el scroll se acomoda solo, como un imán. Encima de PROYECTOS el scroll es libre.
+const STEP_MS = 850;
+let goingTo = null;
+let wheelIdle = null;
+let wheelLocked = false;
+
+const releaseWheel = () => {
+  if (goingTo !== null) wheelIdle = setTimeout(releaseWheel, 120);
+  else wheelLocked = false;
+};
+
+function goTo(target) {
+  target = clamp(target, 0, N);
+  goingTo = target;
+  const from = scrollY;
+  const to = introEnd() + target * innerHeight;
+  return tween(STEP_MS, (k) => {
+    if (goingTo !== target) return;
+    scrollTo(0, lerp(from, to, ease(k)));
+  }).then(() => goingTo === target && (goingTo = null));
+}
+
+addEventListener(
+  "wheel",
+  (e) => {
+    if (e.ctrlKey) return; // zoom del navegador
+    if (reading) return e.preventDefault();
+    // dentro de un panel con scroll propio (cápsulas, texto) se deja trabajar a ese panel
+    if (e.target.closest?.(".capsule__scroll, .intro-text")) return;
+    const pos = goingTo ?? scrollPos();
+    if (pos < -0.05) return; // aún en la intro: scroll normal
+    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    const dir = Math.sign(d);
+    const here = Math.round(pos);
+    if (dir < 0 && here === 0 && goingTo === null) return; // desde PROYECTOS hacia arriba: scroll libre
+    e.preventDefault();
+    // un gesto = un paso: se libera cuando el libro ya llegó y dejó de llegar inercia del trackpad
+    clearTimeout(wheelIdle);
+    wheelIdle = setTimeout(releaseWheel, 200);
+    if (wheelLocked || Math.abs(d) < 2 || !dir) return;
+    wheelLocked = true;
+    goTo(here + dir);
+  },
+  { passive: false }
+);
+
+addEventListener("keydown", (e) => {
+  if (reading || scrollPos() < -0.05) return;
+  const dir = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key];
+  if (!dir) return;
+  e.preventDefault();
+  goTo(Math.round(goingTo ?? scrollPos()) + dir);
+});
+
+// imán de respaldo (barra de scroll, teclado del navegador): al soltar se acomoda al libro más cercano
 let snapTimer = null;
 addEventListener(
   "scroll",
   () => {
     clearTimeout(snapTimer);
     snapTimer = setTimeout(() => {
-      if (reading) return;
+      if (reading || goingTo !== null) return;
       const pos = scrollPos();
       if (pos < -0.25) return;
       const target = clamp(Math.round(pos), 0, N);
-      if (Math.abs(pos - target) > 0.002)
-        scrollTo({ top: introEnd() + target * innerHeight, behavior: "smooth" });
+      if (Math.abs(pos - target) > 0.002) goTo(target);
     }, 160);
   },
   { passive: true }
@@ -936,6 +1022,7 @@ function frame() {
     if (b !== held) {
       b.rx *= 0.92;
       b.ry += (Math.round(b.ry / (Math.PI * 2)) * Math.PI * 2 - b.ry) * 0.07;
+      b.ry = wrapAngle(b.ry); // una vuelta completa vale 0: así "leer" nunca deshace vueltas enteras
     }
     const m = b.mix;
     const s = lerp(floatScale(b), readScale(b), m);
