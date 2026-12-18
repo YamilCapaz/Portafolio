@@ -99,6 +99,7 @@ const PROJECTS = [
     backOnly: ["Material.002"],
     // primera página (cara de arriba del bloque): coincide con la guarda cuando está cerrado
     hideClosed: ["Material.004"],
+    flipMapsY: ["Material.004"], // venía de cabeza respecto a las páginas reales
     info: {},
   },
   {
@@ -278,6 +279,14 @@ const mirrorX = (t) => {
   return t;
 };
 
+const mirrorY = (t) => {
+  t.wrapT = THREE.RepeatWrapping;
+  t.repeat.y = -1;
+  t.offset.y = 1;
+  if (t.image) t.needsUpdate = true;
+  return t;
+};
+
 const placeholderPage = (n, color, h) => {
   const c = document.createElement("canvas");
   c.width = 420;
@@ -374,6 +383,10 @@ function loadModel(b) {
         if (b.cfg.flipMaps?.includes(o.material.name) && o.material.map && !o.material.userData.flipped) {
           o.material.map = mirrorX(o.material.map.clone());
           o.material.userData.flipped = true;
+        }
+        if (b.cfg.flipMapsY?.includes(o.material.name) && o.material.map && !o.material.userData.flippedY) {
+          o.material.map = mirrorY(o.material.map.clone());
+          o.material.userData.flippedY = true;
         }
         if (b.cfg.frontOnly?.includes(o.material.name)) o.material.side = THREE.FrontSide;
         if (b.cfg.backOnly?.includes(o.material.name)) o.material.side = THREE.BackSide;
