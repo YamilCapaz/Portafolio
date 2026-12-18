@@ -317,10 +317,41 @@ const books = PROJECTS.map((cfg, i) => {
     phase: i * 1.7,
   };
   outer.userData.book = b;
-  if (cfg.model) loadModel(b);
-  else makePlaceholder(b);
+  if (!cfg.model) makePlaceholder(b);
   return b;
 });
+
+// Los modelos se cargan de a uno y después de la entrada del logo (~2 s): cargarlos todos juntos
+// trababa esa animación. Cada uno se deja listo en la GPU (texturas subidas y shaders compilados)
+// antes de pasar al siguiente, para que al aparecer PROYECTOS no haya un tirón de golpe.
+const idle = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 400 }) : setTimeout(r, 60)));
+let warmRT = null;
+const warm = async (model) => {
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    for (const k of ["map", "normalMap", "roughnessMap", "metalnessMap", "emissiveMap"]) {
+      const t = o.material[k];
+      if (t?.image) renderer.initTexture(t);
+    }
+  });
+  await renderer.compileAsync(model, camera, scene);
+  // un dibujo fuera de pantalla sube también la geometría (si no, se sube en el primer cuadro visible)
+  warmRT ||= new THREE.WebGLRenderTarget(4, 4);
+  renderer.setRenderTarget(warmRT);
+  renderer.render(scene, camera);
+  renderer.setRenderTarget(null);
+};
+setTimeout(async () => {
+  for (const b of books) {
+    if (!b.cfg.model) continue;
+    await new Promise((res) => {
+      b.onLoaded = res;
+      loadModel(b);
+    });
+    await warm(b.model).catch(() => {});
+    await idle();
+  }
+}, 2100);
 
 function loadModel(b) {
   const loader = new GLTFLoader();
@@ -377,6 +408,7 @@ function loadModel(b) {
     b.centers = { folded: centerAt(b.F.folded), open: centerAt(b.F.open), read: centerAt(b.F.readTo, true) };
     model.traverse((o) => o.isMesh && /^Contenedor/.test(o.name) && (b.box = o));
     setFrame(b, b.frame);
+    b.onLoaded?.();
   });
 }
 
