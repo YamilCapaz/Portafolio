@@ -122,7 +122,7 @@ const PROJECTS = [
     // la guarda (Material.002) quedó volteada en el .blend: en el modelo se lee en espejo
     flipMaps: ["Material.002"],
     // papel couché: superficie brillante con reflejos reales (se mueven al girar, abrir y pasar hojas)
-    gloss: { spread: 5, at: 0.1, width: 0.05, bandK: 0.3, softK: 0.08 },
+    gloss: { spread: 5, at: 0.1, width: 0.05, bandK: 0.14, softK: 0.035 },
     count: 14,
     size: { w: 0.3, h: 0.45, inner: 0.45 },
     frames: { readFrom: 40, readTo: 80, closeFrom: 100, closeTo: 140 },
