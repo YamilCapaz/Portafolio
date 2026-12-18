@@ -81,9 +81,47 @@ const PROJECTS = [
     // video al final de DESARROLLO, en bucle; se detiene con el cursor encima (como el gif de Rupta)
     video: { capsule: "DESARROLLO", src: "assets/banksy/desarrollo.mp4", poster: "assets/banksy/desarrollo.jpg", ratio: "466 / 376" },
   },
-  { name: "Proyecto 3", color: "#f2efe8", count: 16, info: {} },
-  { name: "Proyecto 4", color: "#d9d9d9", count: 16, info: {} },
-  { name: "Proyecto 5", color: "#e6e1d6", count: 16, info: {} },
+  // Los tres siguientes no se pliegan: el fotograma 40 es el libro cerrado, 40-80 lo abre
+  // (leer) y 100-140 lo cierra. Horneados con tramos "40-80,100-140".
+  {
+    name: "Veo Leo",
+    model: "models/veoleo.glb",
+    // 1 portada · 2 guarda · 3…429 las 427 páginas del PDF · 430 blanca · 431 guarda · 432 contraportada
+    // (generadas con tools/papel_ahuesado.py; el papel ahuesado y la sombra del lomo se ponen en el lector)
+    pages: "assets/veoleo/paginas/",
+    ext: "webp",
+    paperPages: "assets/veoleo/paginas/papel.jpg",
+    count: 432,
+    size: { w: 0.13, h: 0.19, inner: 0.19 },
+    frames: { readFrom: 40, readTo: 80, closeFrom: 100, closeTo: 140 },
+    frontOnly: ["Material.001", "Material.002"],
+    // primera página (cara de arriba del bloque): coincide con la guarda cuando está cerrado
+    hideClosed: ["Material.004"],
+    info: {},
+  },
+  {
+    name: "Sensitiva",
+    model: "models/sensitiva.glb",
+    pages: "assets/sensitiva/paginas/",
+    count: 16,
+    size: { w: 0.177, h: 0.25, inner: 0.25 },
+    frames: { readFrom: 40, readTo: 80, closeFrom: 100, closeTo: 140 },
+    frontOnly: ["Material.002", "Material.003"],
+    hideClosed: ["Material.004"],
+    info: {},
+  },
+  {
+    name: "Revista Artista",
+    model: "models/revista.glb",
+    // 1 portada · 2 guarda · 3…11 páginas · 12 blanca · 13 guarda · 14 contraportada
+    pages: "assets/revista/paginas/",
+    count: 14,
+    size: { w: 0.3, h: 0.45, inner: 0.45 },
+    frames: { readFrom: 40, readTo: 80, closeFrom: 100, closeTo: 140 },
+    frontOnly: ["Material.001", "Material.002"],
+    hideClosed: ["Material.004"],
+    info: {},
+  },
 ];
 // FUNDAMENTO va como texto introductorio a la izquierda; las cápsulas de la derecha son estas dos
 const INTRO = "FUNDAMENTO";
@@ -161,17 +199,31 @@ const loadTex = (src) => {
   return t;
 };
 
-// Dorso de una hoja: la misma textura leída en espejo desde el shader (sin duplicarla en la GPU).
-const flipU = (m) => {
+// Hojas del lector, en el shader (sin duplicar texturas en la GPU):
+//   flip  → dorso de la hoja: la misma imagen leída en espejo
+//   paper → la página se multiplica por la textura del papel y se oscurece junto al lomo
+//           (u = 0 en la geometría de la hoja es siempre el lomo, por delante y por detrás)
+const leafShader = (m, { flip = false, paper = null } = {}) => {
+  if (!flip && !paper) return m;
+  if (paper) m.userData.paper = { value: paper };
   m.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace(
-      "#include <map_fragment>",
-      THREE.ShaderChunk.map_fragment.replace("texture2D( map, vMapUv )", "texture2D( map, vec2( 1.0 - vMapUv.x, vMapUv.y ) )")
-    );
+    let chunk = THREE.ShaderChunk.map_fragment;
+    if (flip) chunk = chunk.replace("texture2D( map, vMapUv )", "texture2D( map, vec2( 1.0 - vMapUv.x, vMapUv.y ) )");
+    if (paper) {
+      sh.uniforms.paperMap = m.userData.paper;
+      chunk += `
+        #ifdef USE_MAP
+        diffuseColor.rgb *= texture2D( paperMap, vMapUv ).rgb
+          * ( 1.0 - 0.16 * exp( -vMapUv.x / 0.018 ) - 0.06 * exp( -vMapUv.x / 0.09 ) );
+        #endif`;
+      sh.fragmentShader = "uniform sampler2D paperMap;\n" + sh.fragmentShader;
+    }
+    sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", chunk);
   };
-  m.customProgramCacheKey = () => "flipU";
+  m.customProgramCacheKey = () => `leaf${+flip}${+!!paper}`;
   return m;
 };
+const flipU = (m) => leafShader(m, { flip: true });
 
 const mirrorX = (t) => {
   t.wrapS = THREE.RepeatWrapping;
@@ -201,11 +253,15 @@ const pageTex = (cfg, n) => {
   cfg._tex ||= {};
   if (!cfg._tex[n]) {
     const big = n <= 2 || n >= cfg.count - 1;
-    const src = n === cfg.leftBase && cfg.leftBaseSrc ? cfg.leftBaseSrc : `${cfg.pages}${n}.jpg`;
+    const src = n === cfg.leftBase && cfg.leftBaseSrc ? cfg.leftBaseSrc : `${cfg.pages}${n}.${cfg.ext || "jpg"}`;
     const t = (cfg._tex[n] = cfg.pages ? loadTex(src) : placeholderPage(n, cfg.color, big ? SIZE.h : SIZE.inner));
     if (n === cfg.leftBase && cfg.leftBaseMirror) mirrorX(t);
   }
   return cfg._tex[n];
+};
+const dropTex = (cfg, n) => {
+  cfg._tex?.[n]?.dispose();
+  if (cfg._tex) delete cfg._tex[n];
 };
 
 // =====================================================================================
@@ -276,6 +332,7 @@ function loadModel(b) {
         }
         if (b.cfg.frontOnly?.includes(o.material.name)) o.material.side = THREE.FrontSide;
         if (b.cfg.hideFolded?.includes(o.material.name)) (b.hideFolded ||= []).push(o);
+        if (b.cfg.hideClosed?.includes(o.material.name)) (b.hideClosed ||= []).push(o);
         o.frustumCulled = false;
         if (o.material.map) o.material.map.anisotropy = ANISO;
       }
@@ -344,6 +401,7 @@ function setFrame(b, f) {
   b.frame = f;
   if (b.mixer) seek(b, f);
   if (b.hideFolded) for (const o of b.hideFolded) o.visible = f >= F.open;
+  if (b.hideClosed) for (const o of b.hideClosed) o.visible = f > F.open + 0.5 && f < F.closeTo - 0.5;
   if (b.hinge) {
     const p = f <= F.readFrom ? 0 : f <= F.readTo ? (f - F.readFrom) / (F.readTo - F.readFrom) : f <= F.closeFrom ? 1 : 1 - (f - F.closeFrom) / (F.closeTo - F.closeFrom);
     b.hinge.rotation.y = -Math.PI * clamp(p, 0, 1);
@@ -399,29 +457,62 @@ function buildReader(b) {
   const L = (rightBase - first) / 2;
   const Z0 = 0.0012;
   const DZ = L > 12 ? 0.00012 : 0.00035;
+  // libros largos (Veo Leo: 214 hojas): solo se dibujan las hojas cercanas a la página abierta y
+  // el alto de cada pila se calcula desde ahí (ver restack); las texturas lejanas se liberan.
+  const windowed = L > WIN * 3;
+  const paper = cfg.paperPages ? loadTex(cfg.paperPages) : null;
   board(leftBase, -PAGE_W / 2, Z0 - DZ);
   board(rightBase, PAGE_W / 2, Z0 - DZ);
 
   for (let i = 0; i < L; i++) {
     const geo = new THREE.PlaneGeometry(PAGE_W, INNER_H, SEG, 1);
     geo.translate(PAGE_W / 2, 0, 0);
-    const frontMat = new THREE.MeshStandardMaterial({ color: "#e9e6df", roughness: 0.85 });
-    const backMat = flipU(new THREE.MeshStandardMaterial({ color: "#e9e6df", roughness: 0.85, side: THREE.BackSide }));
-    g.add(new THREE.Mesh(geo, frontMat), new THREE.Mesh(geo, backMat));
-    const leaf = { geo, w: PAGE_W, p: 0, zR: Z0 + (L - 1 - i) * DZ, zL: Z0 + i * DZ, frontMat, backMat, pages: [first + 2 * i, first + 2 * i + 1], loaded: false };
+    const frontMat = leafShader(new THREE.MeshStandardMaterial({ color: "#e9e6df", roughness: 0.85 }), { paper });
+    const backMat = leafShader(new THREE.MeshStandardMaterial({ color: "#e9e6df", roughness: 0.85, side: THREE.BackSide }), { flip: true, paper });
+    const meshes = [new THREE.Mesh(geo, frontMat), new THREE.Mesh(geo, backMat)];
+    g.add(...meshes);
+    const leaf = { geo, meshes, w: PAGE_W, p: 0, zR: Z0 + (L - 1 - i) * DZ, zL: Z0 + i * DZ, frontMat, backMat, pages: [first + 2 * i, first + 2 * i + 1], loaded: false };
     leaves.push(leaf);
     bendLeaf(leaf);
   }
   g.visible = false;
   b.holder.add(g);
-  const r = { group: g, leaves, k: 0, busy: false, leftBase, first, rightBase };
+  const r = { group: g, leaves, k: 0, busy: false, leftBase, first, rightBase, windowed, Z0, DZ };
+  restack(r);
   loadLeaves(b, r);
   return r;
 }
 
+// Libros largos: cada pila muestra sus WIN hojas de arriba, apiladas desde la base
+const WIN = 6;
+function restack(r) {
+  if (!r.windowed) return;
+  r.leaves.forEach((leaf, i) => {
+    const d = i >= r.k ? i - r.k : r.k - 1 - i; // 0 = hoja de arriba de su pila
+    const z = r.Z0 + Math.max(0, WIN - d) * r.DZ;
+    if (i >= r.k) leaf.zR = z;
+    else leaf.zL = z;
+    const show = d <= WIN || !!leaf.tok?.live;
+    leaf.meshes[0].visible = leaf.meshes[1].visible = show;
+    if (show && !leaf.tok?.live) bendLeaf(leaf);
+  });
+}
+
 // Carga las imágenes solo de las hojas cercanas a la página abierta
 function loadLeaves(b, r) {
-  for (let i = Math.max(0, r.k - 2); i < Math.min(r.leaves.length, r.k + 3); i++) {
+  if (r.windowed)
+    r.leaves.forEach((leaf, i) => {
+      if (!leaf.loaded || Math.abs(i - r.k) <= WIN + 2 || leaf.tok?.live) return;
+      leaf.loaded = false;
+      for (const n of leaf.pages) dropTex(b.cfg, n);
+      for (const m of [leaf.frontMat, leaf.backMat]) {
+        m.map = null;
+        m.color.set("#e9e6df");
+        m.needsUpdate = true;
+      }
+    });
+  // por delante se adelantan más en los libros largos (clics rápidos, y el abanico al cerrar)
+  for (let i = Math.max(0, r.k - 2); i < Math.min(r.leaves.length, r.k + (r.windowed ? WIN : 3)); i++) {
     const leaf = r.leaves[i];
     if (leaf.loaded) continue;
     leaf.loaded = true;
@@ -462,12 +553,13 @@ function bendLeaf(leaf) {
 
 // Cada hoja se anima por su cuenta; una orden nueva sobre la misma hoja reemplaza la anterior
 function animLeaf(leaf, to, ms) {
-  const tok = (leaf.tok = {});
+  const tok = (leaf.tok = { live: true });
   const from = leaf.p;
   return tween(ms, (t) => {
     if (leaf.tok !== tok) return;
     leaf.p = lerp(from, to, ease(t));
     bendLeaf(leaf);
+    if (t >= 1) tok.live = false;
   });
 }
 
@@ -481,6 +573,17 @@ function flipTo(r, k, ms) {
     for (let i = r.k - 1; i >= k; i--) jobs.push([r.leaves[i], 0, (r.k - 1 - i) * ms * 0.35]);
   }
   r.k = k;
+  // salto largo (cerrar desde la página 300): las hojas lejanas se colocan sin animar y solo
+  // las últimas WIN pasan, como un abanico corto
+  if (r.windowed && jobs.length > WIN) {
+    for (const [leaf, to] of jobs.splice(0, jobs.length - WIN)) {
+      leaf.tok = null;
+      leaf.p = to;
+    }
+    jobs.forEach((j, n) => (j[2] = n * ms * 0.35));
+    jobs.forEach(([leaf]) => (leaf.tok = { live: true }));
+  }
+  restack(r);
   return Promise.all(
     jobs.map(
       ([leaf, to, delay]) =>
@@ -539,7 +642,9 @@ async function closeReader() {
   if (!b || b.busy) return;
   b.busy = true;
   readerUi.hidden = true;
-  await flipTo(b.reader, 0, 160);
+  const flipping = flipTo(b.reader, 0, 160);
+  loadLeaves(b, b.reader);
+  await flipping;
   b.reader.group.visible = false;
   b.model.visible = true;
   setFrame(b, b.F.readTo);
@@ -566,6 +671,7 @@ function pageStep(step) {
   const ms = clamp(gap * 1.1, 320, 750);
   animLeaf(r.leaves[step > 0 ? r.k : k], step > 0 ? 1 : 0, ms);
   r.k = k;
+  restack(r);
   loadLeaves(b, r);
   updateReaderUi(b);
 }
