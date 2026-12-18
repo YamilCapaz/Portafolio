@@ -36,9 +36,9 @@ def ruido(w, h, escala, radio):
 
 
 def papel(w, h):
-    """Papel sin estucar: nubes suaves, fibra fina y alguna mota."""
-    base = 1 + 0.010 * ruido(w, h, 50, 25) + 0.007 * ruido(w, h, 6, 1.5) + 0.006 * ruido(w, h, 2, 0.5)
-    base[rng.random((h, w)) < 0.00025] -= 0.18
+    """Papel ahuesado limpio: tono parejo y una fibra finísima, sin manchas ni motas
+    (con nubes y motas se veía sucio)."""
+    base = 1 + 0.003 * ruido(w, h, 3, 0.6)
     return base[..., None] * TONO
 
 
