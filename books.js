@@ -118,11 +118,9 @@ const PROJECTS = [
     name: "Revista Artista",
     model: "models/revista.glb",
     // 1 portada · 2 guarda · 3…11 páginas · 12 blanca · 13 guarda · 14 contraportada
-    pages: "assets/revista/paginas/",
+    pages: "assets/revista/couche/", // papel couché como Banksy (originales en assets/revista/paginas/)
     // la guarda (Material.002) quedó volteada en el .blend: en el modelo se lee en espejo
     flipMaps: ["Material.002"],
-    // papel couché: superficie brillante con reflejos reales (se mueven al girar, abrir y pasar hojas)
-    gloss: { spread: 5, at: 0.1, width: 0.05, bandK: 0.14, softK: 0.035 },
     count: 14,
     size: { w: 0.3, h: 0.45, inner: 0.45 },
     frames: { readFrom: 40, readTo: 80, closeFrom: 100, closeTo: 140 },
@@ -210,39 +208,6 @@ const loadTex = (src) => {
     })
   );
   return t;
-};
-
-// Papel couché: brillo. Dos reflejos de luz (uno ancho y suave, otro angosto) que dependen del
-// ángulo entre la hoja y la cámara: aparecen y recorren el papel al girar el libro o pasar hojas,
-// y donde no hay reflejo el papel queda intacto (un brillo parejo aclaraba todo y borraba el texto).
-// En el lector (la hoja ocupa media pantalla) el reflejo va más tenue para no tapar el texto.
-const soft = (g) => g && { ...g, bandK: g.bandK * 0.4, softK: g.softK * 0.5 };
-const glossy = (m, g) => {
-  if (!g) return m;
-  const prev = m.onBeforeCompile;
-  const key = m.customProgramCacheKey;
-  m.onBeforeCompile = (sh, r) => {
-    prev?.call(m, sh, r);
-    // La perspectiva se exagera (spread) para que en una hoja plana el reflejo no sea un tono
-    // parejo sino una franja que cruza el papel y se desplaza al girar el libro o pasar la hoja.
-    sh.fragmentShader = sh.fragmentShader.replace(
-      "#include <opaque_fragment>",
-      `{
-        vec3 vd = normalize( vec3( vViewPosition.xy * ${g.spread.toFixed(2)}, vViewPosition.z ) );
-        vec3 rr = reflect( -vd, normal );
-        // franja diagonal: su posición sobre la hoja depende del ángulo, así que se desliza al moverla
-        float d = dot( rr.xy, normalize( vec2( 1.0, -0.7 ) ) ) - ${g.at.toFixed(3)};
-        float band = exp( -d * d / ${(g.width * g.width).toFixed(5)} );
-        float soft = exp( -d * d / ${(9 * g.width * g.width).toFixed(5)} );
-        outgoingLight += vec3( 1.0, 0.99, 0.97 ) * ( band * ${g.bandK.toFixed(2)} + soft * ${g.softK.toFixed(2)} );
-      }
-      #include <opaque_fragment>`
-    );
-  };
-  m.customProgramCacheKey = () => (key ? key.call(m) : "") + "gloss" + JSON.stringify(g);
-  m.roughness = Math.min(m.roughness, 0.45);
-  m.needsUpdate = true;
-  return m;
 };
 
 // Hojas del lector, en el shader (sin duplicar texturas en la GPU):
@@ -390,7 +355,6 @@ function loadModel(b) {
         }
         if (b.cfg.frontOnly?.includes(o.material.name)) o.material.side = THREE.FrontSide;
         if (b.cfg.backOnly?.includes(o.material.name)) o.material.side = THREE.BackSide;
-        glossy(o.material, b.cfg.gloss);
         if (b.cfg.hideFolded?.includes(o.material.name)) (b.hideFolded ||= []).push(o);
         if (b.cfg.hideClosed?.includes(o.material.name)) (b.hideClosed ||= []).push(o);
         o.frustumCulled = false;
@@ -506,7 +470,7 @@ function buildReader(b) {
   const rightBase = cfg.count - 1;
   const g = new THREE.Group();
   const mat = (n, side = THREE.FrontSide) =>
-    glossy(new THREE.MeshStandardMaterial({ map: pageTex(cfg, n), roughness: 0.85, side, alphaTest: 0.5 }), soft(cfg.gloss));
+    new THREE.MeshStandardMaterial({ map: pageTex(cfg, n), roughness: 0.85, side, alphaTest: 0.5 });
 
   const board = (n, x, z) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(PAGE_W, COVER_H), mat(n));
@@ -527,8 +491,8 @@ function buildReader(b) {
   for (let i = 0; i < L; i++) {
     const geo = new THREE.PlaneGeometry(PAGE_W, INNER_H, SEG, 1);
     geo.translate(PAGE_W / 2, 0, 0);
-    const frontMat = glossy(leafShader(new THREE.MeshStandardMaterial({ color: "#e9e6df", roughness: 0.85 }), { paper }), soft(cfg.gloss));
-    const backMat = glossy(leafShader(new THREE.MeshStandardMaterial({ color: "#e9e6df", roughness: 0.85, side: THREE.BackSide }), { flip: true, paper }), soft(cfg.gloss));
+    const frontMat = leafShader(new THREE.MeshStandardMaterial({ color: "#e9e6df", roughness: 0.85 }), { paper });
+    const backMat = leafShader(new THREE.MeshStandardMaterial({ color: "#e9e6df", roughness: 0.85, side: THREE.BackSide }), { flip: true, paper });
     const meshes = [new THREE.Mesh(geo, frontMat), new THREE.Mesh(geo, backMat)];
     g.add(...meshes);
     const leaf = { geo, meshes, lift: windowed ? DZ * 1.5 : 0, w: PAGE_W, p: 0, zR: Z0 + (L - 1 - i) * DZ, zL: Z0 + i * DZ, frontMat, backMat, pages: [first + 2 * i, first + 2 * i + 1], loaded: false };
