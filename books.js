@@ -118,6 +118,8 @@ const PROJECTS = [
     model: "models/revista.glb",
     // 1 portada · 2 guarda · 3…11 páginas · 12 blanca · 13 guarda · 14 contraportada
     pages: "assets/revista/paginas/",
+    // la guarda (Material.002) quedó volteada en el .blend: en el modelo se lee en espejo
+    flipMaps: ["Material.002"],
     count: 14,
     size: { w: 0.3, h: 0.45, inner: 0.45 },
     frames: { readFrom: 40, readTo: 80, closeFrom: 100, closeTo: 140 },
