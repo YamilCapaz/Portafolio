@@ -94,7 +94,9 @@ const PROJECTS = [
     count: 432,
     size: { w: 0.13, h: 0.19, inner: 0.19 },
     frames: { readFrom: 40, readTo: 80, closeFrom: 100, closeTo: 140 },
-    frontOnly: ["Material.001", "Material.002"],
+    // la guarda mira hacia el mismo lado que la tapa: lo que se ve al abrir es su cara trasera
+    frontOnly: ["Material.001"],
+    backOnly: ["Material.002"],
     // primera página (cara de arriba del bloque): coincide con la guarda cuando está cerrado
     hideClosed: ["Material.004"],
     info: {},
@@ -106,7 +108,8 @@ const PROJECTS = [
     count: 16,
     size: { w: 0.177, h: 0.25, inner: 0.25 },
     frames: { readFrom: 40, readTo: 80, closeFrom: 100, closeTo: 140 },
-    frontOnly: ["Material.002", "Material.003"],
+    frontOnly: ["Material.002"],
+    backOnly: ["Material.003"], // guarda: igual que en Veo Leo
     hideClosed: ["Material.004"],
     info: {},
   },
@@ -191,11 +194,16 @@ const loadTex = (src) => {
   t.flipY = false; // ya viene volteada
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = ANISO;
-  bmpLoader.load(src, (bmp) => {
-    t.image = bmp;
-    t.needsUpdate = true;
-    renderer.initTexture(t); // se sube a la GPU apenas llega, no en medio de una animación
-  });
+  t.addEventListener("dispose", () => (t.gone = true));
+  t.ready = new Promise((res) =>
+    bmpLoader.load(src, (bmp) => {
+      if (t.gone) return bmp.close?.(); // se liberó antes de llegar
+      t.image = bmp;
+      t.needsUpdate = true;
+      renderer.initTexture(t); // se sube a la GPU apenas llega, no en medio de una animación
+      res(t);
+    })
+  );
   return t;
 };
 
@@ -331,6 +339,7 @@ function loadModel(b) {
           o.material.userData.flipped = true;
         }
         if (b.cfg.frontOnly?.includes(o.material.name)) o.material.side = THREE.FrontSide;
+        if (b.cfg.backOnly?.includes(o.material.name)) o.material.side = THREE.BackSide;
         if (b.cfg.hideFolded?.includes(o.material.name)) (b.hideFolded ||= []).push(o);
         if (b.cfg.hideClosed?.includes(o.material.name)) (b.hideClosed ||= []).push(o);
         o.frustumCulled = false;
@@ -471,7 +480,7 @@ function buildReader(b) {
     const backMat = leafShader(new THREE.MeshStandardMaterial({ color: "#e9e6df", roughness: 0.85, side: THREE.BackSide }), { flip: true, paper });
     const meshes = [new THREE.Mesh(geo, frontMat), new THREE.Mesh(geo, backMat)];
     g.add(...meshes);
-    const leaf = { geo, meshes, w: PAGE_W, p: 0, zR: Z0 + (L - 1 - i) * DZ, zL: Z0 + i * DZ, frontMat, backMat, pages: [first + 2 * i, first + 2 * i + 1], loaded: false };
+    const leaf = { geo, meshes, lift: windowed ? DZ * 1.5 : 0, w: PAGE_W, p: 0, zR: Z0 + (L - 1 - i) * DZ, zL: Z0 + i * DZ, frontMat, backMat, pages: [first + 2 * i, first + 2 * i + 1], loaded: false };
     leaves.push(leaf);
     bendLeaf(leaf);
   }
@@ -511,17 +520,23 @@ function loadLeaves(b, r) {
         m.needsUpdate = true;
       }
     });
-  // por delante se adelantan más en los libros largos (clics rápidos, y el abanico al cerrar)
-  for (let i = Math.max(0, r.k - 2); i < Math.min(r.leaves.length, r.k + (r.windowed ? WIN : 3)); i++) {
+  // en los libros largos se adelantan más hojas, hacia los dos lados (clics rápidos, y el abanico al cerrar)
+  const back = r.windowed ? WIN : 2, ahead = r.windowed ? WIN : 3;
+  for (let i = Math.max(0, r.k - back); i < Math.min(r.leaves.length, r.k + ahead); i++) {
     const leaf = r.leaves[i];
     if (leaf.loaded) continue;
     leaf.loaded = true;
-    leaf.frontMat.map = pageTex(b.cfg, leaf.pages[0]);
-    leaf.backMat.map = pageTex(b.cfg, leaf.pages[1]);
-    for (const m of [leaf.frontMat, leaf.backMat]) {
-      m.color.set("#ffffff");
-      m.needsUpdate = true;
-    }
+    [leaf.frontMat, leaf.backMat].forEach((m, side) => {
+      const t = pageTex(b.cfg, leaf.pages[side]);
+      // la imagen se pone recién cuando llegó: nunca se dibuja una textura vacía
+      const put = () => {
+        if (!leaf.loaded || t.gone) return;
+        m.map = t;
+        m.color.set("#ffffff");
+        m.needsUpdate = true;
+      };
+      t.ready ? t.ready.then(put) : put();
+    });
   }
 }
 
@@ -542,7 +557,10 @@ function bendLeaf(leaf) {
     x += Math.cos(phi) * ds;
     z += Math.sin(phi) * ds;
   }
-  const zBase = lerp(leaf.zR, leaf.zL, p);
+  // la hoja que gira parte un poco más arriba que la que queda a la vista debajo de ella
+  // (en los libros largos las dos quedarían en el mismo plano un instante y se alternarían)
+  const prog = leaf.lift && leaf.tok?.live && leaf.to !== leaf.from ? clamp((p - leaf.from) / (leaf.to - leaf.from), 0, 1) : 1;
+  const zBase = lerp(leaf.zR, leaf.zL, p) + (leaf.lift || 0) * (1 - prog);
   for (let v = 0; v < pos.count; v++) {
     const s = v % (SEG + 1);
     pos.setXYZ(v, xs[s], pos.getY(v), zBase + zs[s]);
@@ -555,6 +573,8 @@ function bendLeaf(leaf) {
 function animLeaf(leaf, to, ms) {
   const tok = (leaf.tok = { live: true });
   const from = leaf.p;
+  leaf.from = from;
+  leaf.to = to;
   return tween(ms, (t) => {
     if (leaf.tok !== tok) return;
     leaf.p = lerp(from, to, ease(t));

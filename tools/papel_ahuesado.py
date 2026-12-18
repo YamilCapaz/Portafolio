@@ -59,7 +59,11 @@ with tempfile.TemporaryDirectory() as tmp:
     pags = sorted(Path(tmp).glob("p-*.png"), key=lambda p: int(p.stem.split("-")[1]))
     for i, f in enumerate(pags):
         im = Image.open(f).convert("RGB")
-        a = np.asarray(im, int)
+        # pdftoppm redondea el ancho y rellena la última columna de blanco: se copia la vecina
+        a = np.asarray(im).copy()
+        a[:, -1] = a[:, -2]
+        im = Image.fromarray(a)
+        a = a.astype(int)
         gris = (np.abs(a[..., 0] - a[..., 1]) + np.abs(a[..., 1] - a[..., 2])).max() < 24
         (im.convert("L") if gris else im).save(dst / f"{first + i}.webp", quality=65, method=6)
     w, h = Image.open(pags[0]).size
