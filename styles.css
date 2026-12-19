@@ -96,8 +96,13 @@ body::-webkit-scrollbar {
   color: var(--logo-color);
 }
 
-.bio__word {
+.bio__word,
+.intro-text .word,
+.capsules .word {
   display: inline-block; /* para poder apartarla del cursor sin mover el resto */
+}
+
+.bio__word {
   color: rgb(200, 200, 200);
 }
 

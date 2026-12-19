@@ -869,6 +869,103 @@ let gifTimer = null;
 const noWidows = (html) =>
   html.replace(/(?<=^|[\s>(«"])([\p{L}\p{N}]{1,3}[.,;:]?) +(?=[^\s<])/gu, "$1\u00a0");
 
+// Texto que reacciona al cursor, como la bio del inicio: cada palabra es un span; las cercanas
+// al cursor se engrosan (trazo, sin mover el resto del texto) y se apartan un poco.
+const wordField = (() => {
+  const R = 130;
+  let roots = [];
+  let words = [];
+  let px = null;
+  let py = null;
+  let raf = null;
+  const wrap = (root) => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (n.parentElement.closest("button, .capsule__gif") || !n.textContent.trim() ? 2 : 1),
+    });
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const n of nodes) {
+      const frag = document.createDocumentFragment();
+      // solo espacios normales: los no separables de noWidows dejan pegadas las palabras cortas
+      for (const part of n.textContent.split(/([ \t\n\r]+)/)) {
+        if (!part) continue;
+        if (/^[ \t\n\r]+$/.test(part)) {
+          frag.append(" ");
+          continue;
+        }
+        const w = document.createElement("span");
+        w.className = "word";
+        w.textContent = part;
+        frag.append(w);
+        words.push({ el: w, root, k: 0, dx: 0, dy: 0, ux: 0, uy: 0 });
+      }
+      n.replaceWith(frag);
+    }
+  };
+  const tick = () => {
+    raf = null;
+    // lecturas primero (posiciones), escrituras después: un solo cálculo de diseño por cuadro
+    const live = new Set(
+      roots.filter((r) => {
+        if (px === null || parseFloat(getComputedStyle(r).opacity) < 0.05) return false;
+        const b = r.getBoundingClientRect();
+        return px > b.left - R && px < b.right + R && py > b.top - R && py < b.bottom + R;
+      })
+    );
+    const pos = words.map((w) => {
+      if (!live.has(w.root) && w.k === 0) return null;
+      const b = w.el.getBoundingClientRect();
+      return [b.left + b.width / 2 - w.dx, b.top + b.height / 2 - w.dy];
+    });
+    let moving = false;
+    words.forEach((w, i) => {
+      if (!pos[i]) return;
+      let target = 0;
+      if (live.has(w.root)) {
+        const dx = pos[i][0] - px;
+        const dy = pos[i][1] - py;
+        const d = Math.hypot(dx, dy);
+        if (d < R) {
+          target = (1 - d / R) ** 2;
+          w.ux = dx / (d || 1);
+          w.uy = dy / (d || 1);
+        }
+      }
+      const k = w.k + (target - w.k) * 0.18;
+      if (target === 0 && k < 0.002) {
+        w.k = w.dx = w.dy = 0;
+        w.el.style.transform = w.el.style.webkitTextStroke = "";
+        return;
+      }
+      moving = true;
+      w.k = k;
+      w.dx = w.ux * k * 6;
+      w.dy = w.uy * k * 6;
+      w.el.style.transform = `translate3d(${w.dx.toFixed(2)}px, ${w.dy.toFixed(2)}px, 0)`;
+      w.el.style.webkitTextStroke = `${(k * 0.7).toFixed(2)}px currentColor`;
+    });
+    if (moving) kick();
+  };
+  const kick = () => (raf ??= requestAnimationFrame(tick));
+  addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse") return;
+    px = e.clientX;
+    py = e.clientY;
+    kick();
+  });
+  document.addEventListener("mouseleave", () => {
+    px = py = null;
+    kick();
+  });
+  return {
+    set(...els) {
+      roots = els;
+      words = [];
+      els.forEach(wrap);
+    },
+  };
+})();
+
 function renderCapsules(i) {
   const p = PROJECTS[i];
   const info = p.info || {};
@@ -889,6 +986,7 @@ function renderCapsules(i) {
       <div class="capsule__body"><div class="capsule__inner"><div class="capsule__scroll">${noWidows(info[t] || EMPTY_INFO)}${gif(t)}</div></div></div>
     </div>`
   ).join("");
+  wordField.set(introText, capsulesEl);
   clearInterval(gifTimer);
   const vid = capsulesEl.querySelector(".capsule__video video");
   if (vid) {
