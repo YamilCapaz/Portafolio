@@ -103,6 +103,46 @@
   );
   const logoShadow = logo.querySelector(".logo__shadow");
 
+  // ---- Bio: cada palabra es un span, para entintarla con el scroll y moverla con el cursor ----
+  const bioText = bio?.querySelector(".bio__text");
+  const KEYWORDS = /^(editorial|jerarquías|rigor|detalle|carácter)\b/i;
+  const words = [];
+  if (bioText) {
+    const split = (node, accent) => {
+      const out = document.createDocumentFragment();
+      node.textContent.split(/(\s+)/).forEach((part) => {
+        if (!part) return;
+        if (/^\s+$/.test(part)) return out.append(" ");
+        const w = document.createElement("span");
+        w.className = "bio__word";
+        w.textContent = part;
+        words.push({ el: w, accent: accent || KEYWORDS.test(part), ink: -1, cx: 0, cy: 0, k: 0 });
+        out.append(w);
+      });
+      return out;
+    };
+    [...bioText.childNodes].forEach((n) => {
+      if (n.nodeType === 3) n.replaceWith(split(n, false));
+      else if (n.classList?.contains("bio__accent")) n.replaceWith(split(n, true));
+    });
+  }
+  // tinta: gris claro → negro (o naranja en las palabras clave), palabra por palabra
+  const PAPER = [200, 200, 200];
+  const INK = [0, 0, 0];
+  const ORANGE = [239, 113, 0];
+  const setInk = (progress) => {
+    const n = words.length;
+    const head = progress * (n + 8); // un frente de tinta que avanza con algunas palabras de difuminado
+    for (let i = 0; i < n; i++) {
+      const w = words[i];
+      const k = Math.round(clamp((head - i) / 8, 0, 1) * 40) / 40;
+      if (k === w.ink) continue;
+      w.ink = k;
+      const to = w.accent ? ORANGE : INK;
+      w.el.style.color = `rgb(${PAPER.map((p, j) => Math.round(p + (to[j] - p) * k)).join(",")})`;
+    }
+  };
+
   const prefersReducedMotion = window.matchMedia(
     "(prefers-reduced-motion: reduce)"
   ).matches;
@@ -219,6 +259,7 @@
       const bioOffset = (1 - bioOpacity) * 10;
       bio.style.opacity = bioOpacity.toFixed(3);
       bio.style.transform = `translate3d(0, ${bioOffset.toFixed(2)}px, 0)`;
+      setInk(clamp((scrollProgress - 0.24) / 0.4, 0, 1));
     }
 
     const fillProgress = clamp((scrollProgress - 0.38) / 0.34, 0, 1);
@@ -257,6 +298,70 @@
     positionExplosionOrigin();
     return;
   }
+
+  // Palabras de la bio que reaccionan al cursor, como el grano del título PROYECTOS:
+  // se engrosan (trazo, sin mover el resto del texto) y se apartan un poco.
+  const measureWords = () => {
+    for (const w of words) {
+      const r = w.el.getBoundingClientRect(); // se descuenta lo que ya está apartada
+      w.cx = r.left + r.width / 2 - (w.dx || 0);
+      w.cy = r.top + r.height / 2 - (w.dy || 0);
+    }
+  };
+  let wordsMeasured = false;
+  let wordsRaf = null;
+  const R = 150;
+  const wordsFrame = () => {
+    wordsRaf = null;
+    const near = pointerX !== null && bio && parseFloat(bio.style.opacity || "0") > 0.05;
+    if (near && !wordsMeasured) {
+      measureWords();
+      wordsMeasured = true;
+    }
+    let moving = false;
+    for (const w of words) {
+      let target = 0;
+      let ux = 0;
+      let uy = 0;
+      if (near) {
+        const dx = w.cx - pointerX;
+        const dy = w.cy - pointerY;
+        const d = Math.hypot(dx, dy);
+        if (d < R) {
+          target = Math.pow(1 - d / R, 2);
+          ux = dx / (d || 1);
+          uy = dy / (d || 1);
+        }
+      }
+      const k = w.k + (target - w.k) * 0.18;
+      if (Math.abs(k - w.k) < 0.002 && target === 0 && w.k < 0.002) {
+        if (w.k !== 0) {
+          w.k = 0;
+          w.el.style.transform = "";
+          w.el.style.webkitTextStroke = "";
+        }
+        continue;
+      }
+      moving = true;
+      w.k = k;
+      if (target > 0) {
+        w.ux = ux;
+        w.uy = uy;
+      }
+      w.dx = (w.ux || 0) * k * 7;
+      w.dy = (w.uy || 0) * k * 7;
+      w.el.style.transform = `translate3d(${w.dx.toFixed(2)}px, ${w.dy.toFixed(2)}px, 0)`;
+      w.el.style.webkitTextStroke = `${(k * 0.9).toFixed(2)}px currentColor`;
+    }
+    if (moving) wordsRaf = requestAnimationFrame(wordsFrame);
+  };
+  const kickWords = () => {
+    if (wordsRaf === null && words.length) wordsRaf = requestAnimationFrame(wordsFrame);
+  };
+  window.addEventListener("pointermove", kickWords);
+  window.addEventListener("scroll", () => (wordsMeasured = false), { passive: true });
+  window.addEventListener("resize", () => (wordsMeasured = false));
+  document.addEventListener("mouseleave", kickWords);
 
   // El logo permanece centrado al inicio y se inclina en 3D mirando hacia el cursor
   const CONFIG = {
