@@ -100,7 +100,28 @@ const PROJECTS = [
     // primera página (cara de arriba del bloque): coincide con la guarda cuando está cerrado
     hideClosed: ["Material.004"],
     flipMapsY: ["Material.004"], // venía de cabeza respecto a las páginas reales
-    info: {},
+    info: {
+      FUNDAMENTO: `
+        <p>Proyecto del Taller Editorial de la UDP, a cargo de Jenny King, que partió de una problemática concreta: la lectura en Chile. El 53% de los adultos del país no supera el nivel más básico de comprensión lectora, frente al 26% del promedio de la OCDE (PIAAC, 2023).</p>
+        <p>Para revertirlo, el taller se enfocó en el momento en que un niño decide si será lector o no: 4° básico. Así nació una colección de 25 libros del plan lector de ese nivel, principalmente de autores latinoamericanos, rediseñados bajo Veo Leo, una herramienta que lleva más de diez años en desarrollo. Mi título fue <em>Quique Hache, Detective</em>, de Sergio Gómez.</p>
+        <p>Tuve la oportunidad de presentar el proyecto ante el rector y la directiva de la universidad, y de representar al taller en la feria Medio Corte, junto al Centro Editorial UDP. Ese año fui reconocido como alumno destacado del taller.</p>`,
+      CONCEPTO: `
+        <h3>Frase conceptual</h3>
+        <p>Leer entre líneas: la línea, la unidad más simple del diseño, un punto en movimiento, acompaña al niño mientras lee, lo guía y le muestra cuánto ha avanzado.</p>
+        <h3>Entrelíneas</h3>
+        <p>Concepto que propuse para todo el taller y que abordamos de manera científica, desde la investigación y los testeos con niños hasta el montaje de la exposición.</p>
+        <h3>Guía</h3>
+        <p>La línea como el dedo que sigue el renglón: un apoyo visual para no perderse en la lectura.</p>
+        <h3>Avance</h3>
+        <p>Pequeñas metas visibles que dan ganas de seguir leyendo.</p>`,
+      DESARROLLO: `
+        <p>Diseñé los elementos permanentes que usó toda la colección. Los renglones traducen en gráfica el gesto de seguir la lectura con la punta del dedo. En la parte inferior de cada doble página, una línea de tiempo marca el avance: una investigación me mostró que los niños leen con más ganas y más rápido cuando tienen pequeñas metas. La acompaña una frase que resume lo que ocurre en esa doble, y refuerza la idea central del párrafo, contenido que se trabaja en 4° básico. Las palabras difíciles llevan su sinónimo justo debajo, unido por una línea sutil, para no cortar la lectura. También definí los márgenes de la colección.</p>
+        <p>La tipografía combina Multiple Sans y Multiple Slab, cada una con cuatro alternativas, para dar una voz propia a cada personaje. Su forma humanista y sus contraformas abiertas evitan confundir letras como la «e» y la «o»; mientras más sencilla e invisible es la letra, mejor se lee. El texto se distribuye para favorecer la prosodia: leer con entonación y oralidad.</p>
+        <p>El libro tiene formato de bolsillo y va impreso en papel ahuesado, que no cansa la vista, algo que comprobamos con niños. Su grosor es intencional: no tiene más texto, sino una distribución más amplia, y busca quitarles desde pequeños el miedo a los libros gruesos, para que puedan decir «yo leí eso». En los testeos en colegios, la comprensión lectora aumentó en un 74%.</p>
+        <p>La portada se construye con una figura retórica: muestra el lugar donde se resuelve la desaparición del personaje, donde la X es un molino y la O, un balón.</p>
+        <p>Como director de arte del montaje, llevé el concepto al espacio: una tela blanca con líneas sueltas de colores que imitan los dibujos de los niños en los testeos, láminas de desarrollo en los muros y, al centro, un mesón con la colección completa y una explicación bajo cada libro.</p>
+        <p>Además, programé scripts para InDesign que agilizaron el trabajo del taller: encadenar y desencadenar texto, crear cajas con un clic, mover la línea de tiempo página a página con precisión milimétrica y calcular el porcentaje de texto y de blanco de cada doble página, para ver el ritmo editorial de un vistazo.</p>`,
+    },
   },
   {
     name: "Sensitiva",
