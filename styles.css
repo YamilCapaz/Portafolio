@@ -663,3 +663,112 @@ body.is-dark .cursor::after {
     transition: none;
   }
 }
+
+/* ---------- colofón (cierre, después del último proyecto) ---------- */
+.colofon {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(560px, 86vw);
+  max-height: 92dvh;
+  overflow-y: auto;
+  transform: translate3d(-50%, -50%, 0);
+  color: #ffffff;
+  font: 400 15px/1.55 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.colofon__label {
+  margin: 0 0 10px;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.colofon__text {
+  margin: 0 0 22px;
+  text-wrap: pretty;
+}
+
+.colofon__accent {
+  color: var(--logo-color);
+}
+
+.colofon__index,
+.colofon__contact {
+  list-style: none;
+  margin: 0 0 34px;
+  padding: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.colofon__index li,
+.colofon__contact li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+/* índice: título … número de página, como el sumario de un libro */
+.colofon__index button {
+  all: unset;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  cursor: pointer;
+}
+
+.colofon__index button::after {
+  content: "";
+  order: 1;
+  flex: 1;
+  border-bottom: 1px dotted rgba(255, 255, 255, 0.35);
+}
+
+.colofon__index .num {
+  order: 2;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.colofon__contact span {
+  width: 92px;
+  flex: none;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.colofon__contact a,
+.colofon__index .name {
+  color: #ffffff;
+  text-decoration: none;
+  background: linear-gradient(var(--logo-color), var(--logo-color)) 0 100% / 0 1px no-repeat;
+  transition: background-size 0.35s ease, color 0.2s ease;
+}
+
+.colofon__contact a:hover,
+.colofon__contact a:focus-visible,
+.colofon__index button:hover .name,
+.colofon__index button:focus-visible .name {
+  color: var(--logo-color);
+  background-size: 100% 1px;
+}
+
+.colofon__seal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.colofon__seal svg {
+  width: 26px;
+  height: auto;
+  color: var(--logo-color);
+}

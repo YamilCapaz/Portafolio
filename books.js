@@ -167,9 +167,11 @@ const readerNext = $("reader-next");
 const readerClose = $("reader-close");
 const label = $("cursor-label");
 const scrollSpace = document.querySelector(".scroll-space");
+const colofon = $("colofon");
 
 const N = PROJECTS.length;
-scrollSpace.style.height = `${440 + 100 * N}vh`;
+// una parada más al final (pos = N + 1) para el colofón
+scrollSpace.style.height = `${440 + 100 * (N + 1)}vh`;
 const introEnd = () => innerHeight * 3.4;
 const scrollPos = () => (scrollY - introEnd()) / innerHeight; // 0 = PROYECTOS, i+1 = libro i
 
@@ -977,7 +979,7 @@ const releaseWheel = () => {
 };
 
 function goTo(target) {
-  target = clamp(target, 0, N);
+  target = clamp(target, 0, N + 1);
   goingTo = target;
   const from = scrollY;
   const to = introEnd() + target * innerHeight;
@@ -1029,12 +1031,21 @@ addEventListener(
       if (reading || goingTo !== null) return;
       const pos = scrollPos();
       if (pos < -0.25) return;
-      const target = clamp(Math.round(pos), 0, N);
+      const target = clamp(Math.round(pos), 0, N + 1);
       if (Math.abs(pos - target) > 0.002) goTo(target);
     }, 160);
   },
   { passive: true }
 );
+
+// sumario del colofón: cada proyecto con su "página" (su número de parada), y lleva de vuelta a él
+$("colofon-index").innerHTML = PROJECTS.map(
+  (p, i) => `<li><button type="button" data-i="${i}"><span class="name">${p.name}</span><span class="num">${String(i + 1).padStart(2, "0")}</span></button></li>`
+).join("");
+$("colofon-index").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-i]");
+  if (btn) goTo(+btn.dataset.i + 1);
+});
 
 const activeIndex = () => clamp(Math.round(scrollPos() - 1), 0, N - 1);
 const activeBook = () => (scrollPos() > 0.5 ? books[activeIndex()] : null);
@@ -1205,8 +1216,15 @@ function frame() {
   const mix = reading ? reading.mix : 0;
   // texto y cápsulas se apagan mientras los libros se cruzan y vuelven con el siguiente proyecto
   const between = 1 - smoothstep(Math.abs(f - Math.round(f)), 0.06, 0.28);
-  const uiK = clamp((pos - 0.45) / 0.4, 0, 1) * (1 - mix) * (pos > 0.75 ? between : 1);
-  const wheelK = clamp((pos - 0.45) / 0.4, 0, 1) * (1 - mix);
+  let uiK = clamp((pos - 0.45) / 0.4, 0, 1) * (1 - mix) * (pos > 0.75 ? between : 1);
+  let wheelK = clamp((pos - 0.45) / 0.4, 0, 1) * (1 - mix);
+  // pasado el último libro todo se retira y entra el colofón
+  const endK = smoothstep(f - (N - 1), 0.15, 0.6);
+  uiK *= 1 - endK;
+  wheelK *= 1 - endK;
+  colofon.style.opacity = smoothstep(f - (N - 1), 0.45, 0.95).toFixed(3);
+  colofon.style.pointerEvents = f - (N - 1) > 0.8 ? "auto" : "none";
+  colofon.style.transform = `translate3d(-50%, calc(-50% + ${((1 - smoothstep(f - (N - 1), 0.45, 1)) * 40).toFixed(1)}px), 0)`;
   capsulesEl.style.opacity = uiK.toFixed(3);
   timeline.style.opacity = wheelK.toFixed(3);
   capsulesEl.style.pointerEvents = uiK > 0.5 ? "auto" : "none";
