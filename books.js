@@ -171,8 +171,8 @@ const colofon = $("colofon");
 
 const N = PROJECTS.length;
 // una parada más al final (pos = N + 1) para el colofón
-scrollSpace.style.height = `${440 + 100 * (N + 1)}vh`;
-const introEnd = () => innerHeight * 3.4;
+scrollSpace.style.height = `${500 + 100 * (N + 1)}vh`;
+const introEnd = () => innerHeight * 4.0; // largo de la intro: INTRO_VH en script.js
 const scrollPos = () => (scrollY - introEnd()) / innerHeight; // 0 = PROYECTOS, i+1 = libro i
 
 // =====================================================================================
@@ -1059,10 +1059,9 @@ const tctx = titleCanvas.getContext("2d");
 let grains = null;
 let grainImg = null;
 
-let coreCanvas = null;
-
-// El título entero se dibuja aquí: un núcleo apenas suavizado y un halo de partículas
-// cuya densidad cae desde el borde de las letras hacia afuera (también se desgrana el borde).
+// El título está hecho solo de grano: partículas blancas densas dentro de las letras (se lee
+// nítido) y un polvo leve alrededor. Al aparecer llegan dispersas y arman la palabra;
+// el cursor las aparta y vuelven a su lugar, igual que las palabras de la bio.
 function buildGrains() {
   const w = titleCanvas.clientWidth;
   const h = titleCanvas.clientHeight;
@@ -1074,7 +1073,7 @@ function buildGrains() {
   const fs = parseFloat(cs.fontSize);
   const r = titleEl.getBoundingClientRect();
   const cr = titleCanvas.getBoundingClientRect();
-  const draw = (blur, color = "#fff") => {
+  const draw = (blur) => {
     const c = document.createElement("canvas");
     c.width = w;
     c.height = h;
@@ -1084,40 +1083,51 @@ function buildGrains() {
     g.letterSpacing = cs.letterSpacing;
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillStyle = color;
+    g.fillStyle = "#fff";
     g.fillText(titleEl.textContent, r.left - cr.left + r.width / 2, r.top - cr.top + r.height / 2);
-    return c;
+    return g.getImageData(0, 0, w, h).data;
   };
-  const alpha = (c) => c.getContext("2d").getImageData(0, 0, w, h).data;
-  const halo = alpha(draw(Math.max(10, fs * 0.13)));
-  const edge = alpha(draw(Math.max(2, fs * 0.025)));
-  // núcleo: el texto con el borde algo difuso, para que se funda con las partículas
-  coreCanvas = draw(Math.max(1, fs * 0.008), "#3a3a3a");
+  const fill = draw(0);
+  const halo = draw(Math.max(6, fs * 0.06));
   const list = [];
-  const step = 1.6;
+  const step = 2;
   for (let y = 0; y < h; y += step) {
     for (let x = 0; x < w; x += step) {
-      const i = ((y | 0) * w + (x | 0)) * 4 + 3;
-      const a = halo[i] / 255;
-      const e = edge[i] / 255;
-      if (a < 0.02 || e > 0.92) continue;
-      // más densas junto a la letra; dentro del borde también, para desgranarlo
-      const dens = e > 0.05 ? 0.55 * (1 - e) + 0.25 : Math.pow(a, 1.25) * 1.25;
-      if (Math.random() > dens) continue;
-      const hx = x + Math.random() * step;
-      const hy = y + Math.random() * step;
-      const out = 1 - a;
+      const k = (y * w + x) * 4 + 3;
+      const inside = fill[k] / 255;
+      const a = halo[k] / 255;
+      let alpha;
+      if (inside > 0.5) alpha = 0.75 + Math.random() * 0.25; // letra: densa y clara
+      else if (a > 0.04 && Math.random() < a * 0.18) alpha = 0.25 + a * 0.5; // polvo del borde
+      else continue;
+      const hx = x + Math.random() * 1.5;
+      const hy = y + Math.random() * 1.5;
       list.push({
         hx, hy, x: hx, y: hy, vx: 0, vy: 0,
         ph: Math.random() * 6.28,
         sp: 0.25 + Math.random() * 0.55,
-        amp: 1.5 + out * 7, // las de afuera derivan más
-        big: Math.random() < 0.35 + 0.4 * a,
-        a: Math.min(1, 0.55 + a * 0.6),
+        amp: inside > 0.5 ? 0.6 : 2 + Math.random() * 4, // la letra casi quieta, el polvo deriva
+        big: inside > 0.5 || Math.random() < 0.3,
+        c: ((alpha * 255) << 24) | 0xf2f2f2, // blanco con su alfa (ABGR en little-endian)
       });
     }
   }
   grains = list;
+  scatterGrains();
+}
+
+// dispersa las partículas para que vuelvan a armar la palabra (al entrar a PROYECTOS)
+function scatterGrains() {
+  if (!grains) return;
+  const w = titleCanvas.width;
+  const h = titleCanvas.height;
+  for (const p of grains) {
+    const a = Math.random() * Math.PI * 2;
+    const d = (0.25 + Math.random() * 0.6) * Math.max(w, h) * 0.5;
+    p.x = p.hx + Math.cos(a) * d;
+    p.y = p.hy + Math.sin(a) * d * 0.6;
+    p.vx = p.vy = 0;
+  }
 }
 
 function drawGrains(time) {
@@ -1129,12 +1139,12 @@ function drawGrains(time) {
   const cr = titleCanvas.getBoundingClientRect();
   const mx = mouse ? mouse.x - cr.left : -1e4;
   const my = mouse ? mouse.y - cr.top : -1e4;
-  const R = 120;
+  const R = 110;
   for (const p of grains) {
     const tx = p.hx + Math.sin(time * p.sp + p.ph) * p.amp;
     const ty = p.hy + Math.cos(time * p.sp * 0.8 + p.ph * 1.3) * p.amp;
-    let fx = (tx - p.x) * 0.04;
-    let fy = (ty - p.y) * 0.04;
+    let fx = (tx - p.x) * 0.05;
+    let fy = (ty - p.y) * 0.05;
     const dx = p.x - mx;
     const dy = p.y - my;
     const d2 = dx * dx + dy * dy;
@@ -1144,23 +1154,18 @@ function drawGrains(time) {
       fx += (dx / d) * f;
       fy += (dy / d) * f;
     }
-    p.vx = (p.vx + fx) * 0.86;
-    p.vy = (p.vy + fy) * 0.86;
+    p.vx = (p.vx + fx) * 0.84;
+    p.vy = (p.vy + fy) * 0.84;
     p.x += p.vx;
     p.y += p.vy;
     const px = p.x | 0;
     const py = p.y | 0;
     if (px < 0 || py < 0 || px >= w - 1 || py >= h - 1) continue;
-    // gris #4a4a4a con su alfa (ABGR en little-endian)
-    const c = ((p.a * 255) << 24) | 0x4a4a4a;
     const o = py * w + px;
-    data[o] = c;
-    if (p.big) data[o + 1] = data[o + w] = data[o + w + 1] = c;
+    data[o] = p.c;
+    if (p.big) data[o + 1] = data[o + w] = data[o + w + 1] = p.c;
   }
   tctx.putImageData(grainImg, 0, 0);
-  tctx.globalCompositeOperation = "destination-over";
-  tctx.drawImage(coreCanvas, 0, 0);
-  tctx.globalCompositeOperation = "source-over";
 }
 
 document.fonts.ready.then(buildGrains);
@@ -1188,6 +1193,7 @@ layout();
 const floatScale = (b) => Math.min((BOOK_SCREEN_H * VIEW_H) / b.S.h, (0.82 * VIEW_H) / (b.fitH || b.S.h));
 const readScale = (b) => Math.min((READ_SCREEN_H * VIEW_H) / b.S.h, (0.9 * view.w) / (2 * b.S.w));
 
+let titleShown = false;
 function frame() {
   requestAnimationFrame(frame);
   const now = performance.now();
@@ -1200,7 +1206,10 @@ function frame() {
       t.res();
     }
   }
-  if (!section.classList.contains("projects-section--visible")) return;
+  const sectionOn = section.classList.contains("projects-section--visible");
+  if (sectionOn && !titleShown) scatterGrains(); // cada vez que se entra, la palabra se vuelve a armar
+  titleShown = sectionOn;
+  if (!sectionOn) return;
 
   const time = now / 1000;
   const pos = scrollPos();

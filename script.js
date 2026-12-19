@@ -171,10 +171,11 @@
     explosion.style.height = `${diameter}px`;
   };
 
-  // La intro (logo → bio → explosión → PROYECTOS) ocupa 3,4 pantallas de scroll;
+  // La intro (logo → bio → explosión → PROYECTOS) ocupa INTRO_VH pantallas de scroll (books.js usa la misma cifra);
   // lo que sigue lo usa books.js para pasar de un libro a otro.
+  const INTRO_VH = 4.0;
   const getScrollProgress = () =>
-    clamp(window.scrollY / (window.innerHeight * 3.4), 0, 1);
+    clamp(window.scrollY / (window.innerHeight * INTRO_VH), 0, 1);
 
   const renderArrowFill = (fillProgress) => {
     if (!arrowFillRect) return;
@@ -205,11 +206,12 @@
     document.body.classList.remove("is-dark");
   };
 
-  // Fases del scroll:
-  // 0.00 -> 0.34: el logo sube hasta salir y la flecha sube hasta la parte superior
-  // 0.18 -> 0.36: el texto aparece suavemente con opacidad
-  // 0.38 -> 0.72: el círculo de la flecha se rellena y explota en negro
-  // 0.72 -> 0.82: aparece rápidamente PROYECTOS y los libros 3D (books.js)
+  // Fases del scroll (fracción de la intro):
+  // 0.000 -> 0.289: el logo sube hasta salir y la flecha sube hasta la parte superior
+  // 0.153 -> 0.306: el texto aparece suavemente con opacidad
+  // 0.204 -> 0.544: el texto se entinta palabra por palabra; luego queda un rato completo
+  // 0.475 -> 0.764: el círculo de la flecha se rellena y explota en negro
+  // 0.764 -> 0.849: aparece PROYECTOS y los libros 3D (books.js)
   const applyScrollScene = (
     scrollProgress,
     introScale = 1,
@@ -221,7 +223,7 @@
     const vh = window.innerHeight;
     const logoWidth = logo.offsetWidth || 300;
 
-    const travelPhase = clamp(scrollProgress / 0.34, 0, 1);
+    const travelPhase = clamp(scrollProgress / 0.289, 0, 1);
     const logoVisible = travelPhase < 1;
     logo.style.visibility = logoVisible ? "visible" : "hidden";
 
@@ -255,25 +257,25 @@
     }
 
     if (bio) {
-      const bioOpacity = smoothstep(0.18, 0.36, scrollProgress);
+      const bioOpacity = smoothstep(0.153, 0.306, scrollProgress);
       const bioOffset = (1 - bioOpacity) * 10;
       bio.style.opacity = bioOpacity.toFixed(3);
       bio.style.transform = `translate3d(0, ${bioOffset.toFixed(2)}px, 0)`;
-      setInk(clamp((scrollProgress - 0.24) / 0.4, 0, 1));
+      setInk(clamp((scrollProgress - 0.204) / 0.34, 0, 1));
     }
 
-    const fillProgress = clamp((scrollProgress - 0.38) / 0.34, 0, 1);
+    const fillProgress = clamp((scrollProgress - 0.475) / 0.289, 0, 1);
     renderArrowFill(fillProgress);
 
     if (fillProgress >= 0.992) {
       triggerExplosion();
-    } else if (scrollProgress < 0.65 && isExploded) {
+    } else if (scrollProgress < 0.705 && isExploded) {
       reverseExplosion();
     }
 
     if (projectsSection) {
       const projectsOpacity = isExploded
-        ? smoothstep(0.72, 0.82, scrollProgress)
+        ? smoothstep(0.764, 0.849, scrollProgress)
         : 0;
       projectsActive = projectsOpacity > 0.01;
       projectsSection.classList.toggle("projects-section--visible", projectsActive);
