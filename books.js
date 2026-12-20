@@ -930,6 +930,13 @@ const wordField = (() => {
   let px = null;
   let py = null;
   let raf = null;
+  let dirty = true;
+  let measuredAt = 0;
+  const stale = () => {
+    dirty = true;
+  };
+  addEventListener("scroll", stale, { capture: true, passive: true });
+  addEventListener("resize", stale);
   const wrap = (root) => {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
       acceptNode: (n) => (n.parentElement.closest("button, .capsule__gif") || !n.textContent.trim() ? 2 : 1),
@@ -964,11 +971,20 @@ const wordField = (() => {
         return px > b.left - R && px < b.right + R && py > b.top - R && py < b.bottom + R;
       })
     );
-    const pos = words.map((w) => {
-      if (!live.has(w.root) && w.k === 0) return null;
-      const b = w.el.getBoundingClientRect();
-      return [b.left + b.width / 2 - w.dx, b.top + b.height / 2 - w.dy];
-    });
+    // las posiciones se guardan: medir cientos de palabras en cada cuadro era lo más caro.
+    // Se vuelven a medir tras un scroll, un cambio de tamaño o cada 300 ms (por las animaciones).
+    const now = performance.now();
+    if (dirty || now - measuredAt > 300) {
+      for (const w of words) {
+        if (!live.has(w.root) && w.k === 0) continue;
+        const b = w.el.getBoundingClientRect();
+        w.cx = b.left + b.width / 2 - w.dx;
+        w.cy = b.top + b.height / 2 - w.dy;
+      }
+      dirty = false;
+      measuredAt = now;
+    }
+    const pos = words.map((w) => (!live.has(w.root) && w.k === 0) || w.cx === undefined ? null : [w.cx, w.cy]);
     let moving = false;
     words.forEach((w, i) => {
       if (!pos[i]) return;
@@ -1014,6 +1030,7 @@ const wordField = (() => {
   return {
     // textos que cambian con cada proyecto (texto de la izquierda y cápsulas)
     set(...els) {
+      dirty = true;
       words = [];
       els.forEach(wrap);
       roots = [...fixed, ...els];
@@ -1021,6 +1038,7 @@ const wordField = (() => {
     },
     // textos que no cambian (colofón)
     keep(...els) {
+      dirty = true;
       const before = words;
       words = [];
       els.forEach(wrap);
@@ -1557,6 +1575,8 @@ function frame() {
   const act = actionFor(hovered);
   if (act) label.textContent = act;
   label.classList.toggle("cursor-label--visible", !!act);
+  // forma del punto sobre el lienzo: en el lector se pasa de página (clic); un libro se agarra
+  window.setCanvasCursor?.(reading ? "link" : held || hovered ? "grab" : "");
 
   renderer.render(scene, camera);
 }

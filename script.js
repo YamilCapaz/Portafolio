@@ -19,7 +19,7 @@
 
   const moveCursor = (clientX, clientY) => {
     if (!cursor || !finePointerQuery.matches) return;
-    cursor.style.transform = `translate3d(${clientX}px, ${clientY}px, 0) translate3d(-50%, -50%, 0)`;
+    cursor.style.translate = `${clientX}px ${clientY}px`;
     cursor.classList.add("cursor--visible");
   };
 
@@ -82,8 +82,54 @@
     }
   });
 
-  window.addEventListener("pointerup", deactivateCursorGlow);
-  window.addEventListener("pointercancel", deactivateCursorGlow);
+  // Forma del punto según lo que hay debajo. Se calcula solo cuando el cursor entra a otro
+  // elemento (pointerover), no en cada movimiento. Sobre el lienzo 3D decide books.js.
+  const GRAB = ".mini__stage, .mini__tag";
+  const LINK = "a, button, [role='button'], label, select, summary";
+  const TEXT = "p, li, h1, h2, h3, h4, blockquote, figcaption, input, textarea";
+  let domKind = "";
+  let canvasKind = "";
+  let onCanvas = false;
+  let pressed = false;
+  let shownKind = "";
+  const applyKind = () => {
+    let k = onCanvas ? canvasKind : domKind;
+    if (pressed && k === "grab") k = "grabbing";
+    if (k === shownKind || !cursor) return;
+    if (shownKind) cursor.classList.remove(`cursor--${shownKind}`);
+    if (k) cursor.classList.add(`cursor--${k}`);
+    shownKind = k;
+  };
+  const kindOf = (el) => {
+    if (!el || !el.closest) return "";
+    if (el.closest(GRAB)) return "grab";
+    if (el.closest(LINK)) return "link";
+    if (el.closest(TEXT) && getComputedStyle(el).userSelect !== "none") return "text";
+    return "";
+  };
+  window.addEventListener("pointerover", (event) => {
+    if (pressed) return; // mientras se arrastra, la forma no cambia
+    onCanvas = event.target.tagName === "CANVAS";
+    domKind = onCanvas ? "" : kindOf(event.target);
+    applyKind();
+  });
+  window.addEventListener("pointerdown", () => {
+    pressed = true;
+    applyKind();
+  });
+  const release = () => {
+    pressed = false;
+    applyKind();
+  };
+  // books.js avisa qué hay bajo el cursor en el lienzo: "grab", "link" o ""
+  window.setCanvasCursor = (k) => {
+    if (k === canvasKind) return;
+    canvasKind = k;
+    applyKind();
+  };
+
+  window.addEventListener("pointerup", (e) => (deactivateCursorGlow(e), release()));
+  window.addEventListener("pointercancel", (e) => (deactivateCursorGlow(e), release()));
   document.addEventListener("mouseleave", hideCursor);
   window.addEventListener("blur", hideCursor);
 

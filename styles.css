@@ -590,9 +590,60 @@ body::-webkit-scrollbar {
   pointer-events: none;
   z-index: 1000;
   opacity: 0;
-  transform: translate3d(-100px, -100px, 0) translate3d(-50%, -50%, 0);
-  transition: background-color 0.35s ease;
-  will-change: transform;
+  /* centrado con margen negativo (no con transform): así el escalado de cada forma ocurre
+     alrededor del centro y la posición (propiedad translate) no se deforma */
+  margin: calc(var(--cursor-size) / -2) 0 0 calc(var(--cursor-size) / -2);
+  translate: -100px -100px;
+  transition: background-color 0.35s ease, scale 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  will-change: translate, scale;
+}
+
+/* anillo: aparece alrededor del punto sobre lo que se puede agarrar */
+.cursor::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(var(--cursor-size) * 3.4);
+  height: calc(var(--cursor-size) * 3.4);
+  border: 3px solid var(--cursor-color);
+  border-radius: 50%;
+  box-sizing: border-box;
+  transform: translate3d(-50%, -50%, 0) scale(0.3);
+  opacity: 0;
+  transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.2),
+    border-color 0.35s ease;
+}
+
+/* sobre un botón o enlace: el punto crece */
+.cursor--link {
+  scale: 1.6;
+}
+
+/* sobre algo que se arrastra: el punto se achica y lo rodea un anillo */
+.cursor--grab {
+  scale: 0.5;
+}
+.cursor--grab::before {
+  opacity: 1;
+  transform: translate3d(-50%, -50%, 0) scale(1);
+}
+
+/* arrastrando: el anillo se cierra sobre el punto, como una mano que aprieta */
+.cursor--grabbing {
+  scale: 0.75;
+}
+.cursor--grabbing::before {
+  opacity: 1;
+  transform: translate3d(-50%, -50%, 0) scale(0.5);
+}
+
+/* sobre texto: el punto se estira en una barra vertical, como el cursor de escritura */
+.cursor--text {
+  scale: 0.22 1.45;
+}
+.cursor--text::after {
+  display: none;
 }
 
 .cursor::after {
@@ -625,6 +676,10 @@ body.is-dark .cursor {
   background-color: #ffffff;
 }
 
+body.is-dark .cursor::before {
+  border-color: #ffffff;
+}
+
 body.is-dark .cursor::after {
   background: radial-gradient(
     circle,
@@ -644,6 +699,13 @@ body.is-dark .cursor::after {
   .timeline button,
   .reader-ui button {
     cursor: none;
+  }
+
+  /* ningún cursor del sistema: el punto toma la forma de cada acción */
+  *,
+  *::before,
+  *::after {
+    cursor: none !important;
   }
 
   .cursor {
@@ -668,6 +730,8 @@ body.is-dark .cursor::after {
 
   .explosion,
   .scroll-arrow,
+  .cursor,
+  .cursor::before,
   .cursor::after,
   .cursor--active::after {
     transition: none;
@@ -795,10 +859,10 @@ body.is-dark .cursor::after {
   color: var(--logo-color);
 }
 
+/* sin fondo negro al pasar: el cursor (negro) tiene que seguir viéndose encima */
 .mini__tag:hover,
 .mini__tag:focus-visible {
-  background: #000000;
-  color: #ffffff;
+  background: #f0f0f0;
 }
 
 .mini--drag .mini__tag {
