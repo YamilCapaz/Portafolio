@@ -1184,6 +1184,15 @@ const STEP_MS = 850;
 const MANI_POS = -1.8; // el manifiesto ya entintado (en pantallas desde PROYECTOS)
 const CROSS_MS = 1900;
 let crossing = false;
+// Bloqueo en PROYECTOS y en el manifiesto: al llegar, la página se queda ahí hasta que la rueda
+// se suelta; un scroll fuerte o la inercia del trackpad no se la saltan.
+let gate = false;
+let gateTimer = null;
+const holdGate = () => {
+  gate = true;
+  clearTimeout(gateTimer);
+  gateTimer = setTimeout(() => (gate = false), 420);
+};
 let goingTo = null;
 let wheelIdle = null;
 let wheelLocked = false;
@@ -1204,7 +1213,11 @@ function goTo(target, ms = STEP_MS) {
   return tween(ms, (k) => {
     if (goingTo !== target) return;
     scrollTo(0, lerp(from, to, ease(k)));
-  }).then(() => goingTo === target && (goingTo = null));
+  }).then(() => {
+    if (goingTo !== target) return;
+    goingTo = null;
+    if (target === 0 || target === MANI_POS) holdGate();
+  });
 }
 
 addEventListener(
@@ -1214,6 +1227,11 @@ addEventListener(
     if (reading) return e.preventDefault();
     // dentro de un panel con scroll propio (cápsulas, texto) se deja trabajar a ese panel
     if (e.target.closest?.(".capsule__scroll, .intro-text")) return;
+    if (gate) {
+      e.preventDefault();
+      holdGate(); // mientras siga girando la rueda, la página no se mueve de la parada
+      return;
+    }
     const pos = goingTo ?? scrollPos();
     if (pos < MANI_POS - 0.02) return; // aún en la intro: scroll normal
     const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
@@ -1231,6 +1249,7 @@ addEventListener(
       if (!dir || Math.abs(d) < 2) return;
       const target = dir > 0 ? 0 : MANI_POS;
       if (goingTo === target) return; // ya va hacia allá (la inercia del gesto no suma pasos)
+      if (goingTo !== null && !crossing) return; // viene de un libro: primero se detiene en PROYECTOS
       cross(target);
       return;
     }
@@ -1276,7 +1295,7 @@ addEventListener("keydown", (e) => {
 function cross(target) {
   crossing = true;
   goTo(target, CROSS_MS).then(() => {
-    if (goingTo === null) setTimeout(() => (crossing = false), 250); // un respiro antes de pasar a los libros
+    if (goingTo === null) crossing = false; // el bloqueo de la parada hace el resto
   });
 }
 
@@ -1439,7 +1458,7 @@ function buildGrains() {
       // dónde queda la partícula con la palabra explotada: hacia afuera desde el centro,
       // más lejos cuanto más lejos está en la palabra, y con algo de azar
       const ang = Math.atan2(hy - ccy, hx - ccx) + (Math.random() - 0.5) * 0.9;
-      const dist = (0.35 + Math.random() * 0.9) * reach * (0.45 + 0.55 * Math.min(1, Math.hypot(hx - ccx, hy - ccy) / (r.width / 2)));
+      const dist = (0.3 + Math.random() * 0.55) * reach * (0.45 + 0.55 * Math.min(1, Math.hypot(hx - ccx, hy - ccy) / (r.width / 2)));
       list.push({
         hx, hy, x: hx, y: hy, vx: 0, vy: 0,
         ox: Math.cos(ang) * dist,
@@ -1477,16 +1496,18 @@ function drawGrains(time, boom = 0) {
   const mx = mouse ? mouse.x - cr.left : -1e4;
   const my = mouse ? mouse.y - cr.top : -1e4;
   const R = 110;
-  const e = boom * boom; // se junta rápido al final, como una implosión
-  const turn = boom * 0.7; // y gira un poco mientras se junta
-  const tc = Math.cos(turn);
-  const ts = Math.sin(turn);
-  const pull = 0.05 + boom * 0.07;
+  // mientras se arma, cada partícula va directo a su lugar (sin resorte: no rebota ni gira)
+  const gathering = boom > 0.001;
   for (const p of grains) {
-    const tx = p.hx + (p.ox * tc - p.oy * ts) * e + Math.sin(time * p.sp + p.ph) * p.amp;
-    const ty = p.hy + (p.ox * ts + p.oy * tc) * e + Math.cos(time * p.sp * 0.8 + p.ph * 1.3) * p.amp;
-    let fx = (tx - p.x) * pull;
-    let fy = (ty - p.y) * pull;
+    const tx = p.hx + p.ox * boom + Math.sin(time * p.sp + p.ph) * p.amp;
+    const ty = p.hy + p.oy * boom + Math.cos(time * p.sp * 0.8 + p.ph * 1.3) * p.amp;
+    if (gathering) {
+      p.x += (tx - p.x) * 0.2;
+      p.y += (ty - p.y) * 0.2;
+      p.vx = p.vy = 0;
+    }
+    let fx = gathering ? 0 : (tx - p.x) * 0.05;
+    let fy = gathering ? 0 : (ty - p.y) * 0.05;
     const dx = p.x - mx;
     const dy = p.y - my;
     const d2 = dx * dx + dy * dy;

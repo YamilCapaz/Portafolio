@@ -312,7 +312,6 @@ body::-webkit-scrollbar {
   flex-wrap: wrap;
   gap: 14px 34px;
   color: #ffffff;
-  transition: opacity 0.5s ease;
 }
 
 .projects-hint {
@@ -321,6 +320,7 @@ body::-webkit-scrollbar {
 
 .projects-hint--used {
   opacity: 0 !important;
+  transition: opacity 0.5s ease;
 }
 
 .prompt {
