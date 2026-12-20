@@ -93,6 +93,7 @@ const PROJECTS = [
   {
     name: "Veo Leo",
     model: "models/veoleo.glb",
+    gif: { capsule: "DESARROLLO", dir: "assets/veoleo/gif/", count: 11, ratio: "3508 / 2480" },
     // ficha técnica: aparece arriba del texto de la izquierda
     ficha: [["Pieza", "Libro del plan lector, colección de 25"], ["Formato", "13 × 19 cm, de bolsillo"], ["Páginas", "432"], ["Papel", "Ahuesado"], ["Rol", "Elementos permanentes, márgenes y scripts para InDesign"], ["Programas", "InDesign · Illustrator · Photoshop"]],
     // 1 portada · 2 guarda · 3…429 las 427 páginas del PDF · 430 blanca · 431 guarda · 432 contraportada
@@ -128,6 +129,7 @@ const PROJECTS = [
   {
     name: "Sensitiva",
     model: "models/sensitiva.glb",
+    gif: { capsule: "DESARROLLO", dir: "assets/sensitiva/gif/", count: 3, ratio: "2456 / 3483", fit: "contain" }, // la 1.ª es horizontal
     // ficha técnica: aparece arriba del texto de la izquierda
     ficha: [["Pieza", "Revista, edición «Ecos»"], ["Formato", "17,7 × 25 cm"], ["Páginas", "16"], ["Rol", "Maquetación, entrevista, investigación y dirección del número"], ["Programas", "InDesign · Illustrator · Photoshop"]],
     pages: "assets/sensitiva/paginas/",
@@ -153,6 +155,7 @@ const PROJECTS = [
   {
     name: "Revista Artista",
     model: "models/revista.glb",
+    gif: { capsule: "DESARROLLO", dir: "assets/revista/gif/", count: 9, ratio: "2480 / 3508" },
     // ficha técnica: aparece arriba del texto de la izquierda
     ficha: [["Pieza", "Revista"], ["Formato", "30 × 45 cm"], ["Páginas", "14"], ["Papel", "Couché"], ["Rol", "Maquetación completa y dirección general"], ["Programas", "InDesign · Illustrator · Photoshop"]],
     // 1 portada · 2 guarda · 3…11 páginas · 12 blanca · 13 guarda · 14 contraportada
@@ -1077,7 +1080,7 @@ function renderCapsules(i) {
   const info = p.info || {};
   const gif = (t) =>
     p.gif && p.gif.capsule === t
-      ? `<div class="capsule__gif">${Array.from(
+      ? `<div class="capsule__gif${p.gif.fit === "contain" ? " capsule__gif--contain" : ""}${p.gif.ratio && p.gif.ratio.split("/").reduce((a, b) => a / b) < 1 ? " capsule__gif--tall" : ""}"${p.gif.ratio ? ` style="aspect-ratio:${p.gif.ratio}"` : ""}>${Array.from(
           { length: p.gif.count },
           (_, k) => `<img src="${p.gif.dir}${k + 1}.jpg" alt="" loading="lazy" draggable="false"${k ? "" : ' class="is-on"'}>`
         ).join("")}</div>`
@@ -1176,6 +1179,11 @@ track.addEventListener("click", (e) => {
 // Navegación por pasos: un gesto corto de rueda o trackpad (vertical u horizontal) pasa al libro
 // siguiente o anterior, y el scroll se acomoda solo, como un imán. Encima de PROYECTOS el scroll es libre.
 const STEP_MS = 850;
+// Imán entre el manifiesto y PROYECTOS: un gesto cruza el tramo entero (flecha, explosión negra
+// y la palabra que se arma) y deja la página justo en una de las dos paradas, nunca a medio camino.
+const MANI_POS = -1.8; // el manifiesto ya entintado (en pantallas desde PROYECTOS)
+const CROSS_MS = 1900;
+let crossing = false;
 let goingTo = null;
 let wheelIdle = null;
 let wheelLocked = false;
@@ -1188,12 +1196,12 @@ const releaseWheel = () => {
   else wheelLocked = false;
 };
 
-function goTo(target) {
-  target = clamp(target, 0, N + 1);
+function goTo(target, ms = STEP_MS) {
+  target = clamp(target, MANI_POS, N + 1);
   goingTo = target;
   const from = scrollY;
   const to = introEnd() + target * innerHeight;
-  return tween(STEP_MS, (k) => {
+  return tween(ms, (k) => {
     if (goingTo !== target) return;
     scrollTo(0, lerp(from, to, ease(k)));
   }).then(() => goingTo === target && (goingTo = null));
@@ -1207,11 +1215,25 @@ addEventListener(
     // dentro de un panel con scroll propio (cápsulas, texto) se deja trabajar a ese panel
     if (e.target.closest?.(".capsule__scroll, .intro-text")) return;
     const pos = goingTo ?? scrollPos();
-    if (pos < -0.05) return; // aún en la intro: scroll normal
+    if (pos < MANI_POS - 0.02) return; // aún en la intro: scroll normal
     const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
     const dir = Math.sign(d);
     const here = Math.round(pos);
-    if (dir < 0 && here === 0 && goingTo === null) return; // desde PROYECTOS hacia arriba: scroll libre
+    if (pos < -0.05 || (dir < 0 && here === 0) || crossing) {
+      // tramo manifiesto ↔ PROYECTOS
+      if (dir < 0 && pos <= MANI_POS + 0.02 && goingTo === null) return; // del manifiesto hacia arriba: libre
+      e.preventDefault();
+      wheelAt = e.timeStamp;
+      wheelAbs = Math.abs(d);
+      wheelLocked = true;
+      clearTimeout(wheelIdle);
+      wheelIdle = setTimeout(releaseWheel, 200);
+      if (!dir || Math.abs(d) < 2) return;
+      const target = dir > 0 ? 0 : MANI_POS;
+      if (goingTo === target) return; // ya va hacia allá (la inercia del gesto no suma pasos)
+      cross(target);
+      return;
+    }
     e.preventDefault();
     // Un gesto = un paso, pero un empujón nuevo puede dar otro paso aunque el libro aún no llegue,
     // para saltar varios seguidos. Es nuevo si hubo una pausa en la rueda o si el empuje no decae
@@ -1234,26 +1256,48 @@ addEventListener(
 );
 
 addEventListener("keydown", (e) => {
-  if (reading || scrollPos() < -0.05) return;
+  if (reading || scrollPos() < MANI_POS - 0.02) return;
   if (e.altKey || e.metaKey || e.ctrlKey) return; // no robar los atajos del navegador (Alt+← = atrás)
   // dentro de un texto con scroll propio, ↑↓ lo recorren a él
   if (/Arrow(Up|Down)|Page/.test(e.key) && document.activeElement?.closest?.(".capsule__scroll, .intro-text")) return;
   const dir = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key];
   if (!dir) return;
+  const pos = goingTo ?? scrollPos();
+  if (pos < -0.05 || (dir < 0 && Math.round(pos) === 0)) {
+    if (dir < 0 && pos <= MANI_POS + 0.02) return; // del manifiesto hacia arriba: el navegador
+    e.preventDefault();
+    cross(dir > 0 ? 0 : MANI_POS);
+    return;
+  }
   e.preventDefault();
-  goTo(Math.round(goingTo ?? scrollPos()) + dir);
+  goTo(Math.round(pos) + dir);
 });
+
+function cross(target) {
+  crossing = true;
+  goTo(target, CROSS_MS).then(() => {
+    if (goingTo === null) setTimeout(() => (crossing = false), 250); // un respiro antes de pasar a los libros
+  });
+}
 
 // imán de respaldo (barra de scroll, teclado del navegador): al soltar se acomoda al libro más cercano
 let snapTimer = null;
+let lastY = scrollY;
+let lastDir = 1;
 addEventListener(
   "scroll",
   () => {
+    if (scrollY !== lastY) lastDir = Math.sign(scrollY - lastY);
+    lastY = scrollY;
     clearTimeout(snapTimer);
     snapTimer = setTimeout(() => {
       if (reading || goingTo !== null) return;
       const pos = scrollPos();
-      if (pos < -0.25) return;
+      if (pos < MANI_POS + 0.02) return;
+      if (pos < -0.02) {
+        // detenido entre el manifiesto y PROYECTOS: sigue hacia donde iba
+        return cross(lastDir > 0 ? 0 : MANI_POS);
+      }
       const target = clamp(Math.round(pos), 0, N + 1);
       if (Math.abs(pos - target) > 0.002) goTo(target);
     }, 160);

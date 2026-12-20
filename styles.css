@@ -593,6 +593,20 @@ body::-webkit-scrollbar {
   object-fit: cover;
 }
 
+/* imágenes verticales: más angostas, para que no ocupen toda la cápsula */
+.capsule__gif--tall {
+  width: 72%;
+  margin-inline: auto;
+}
+
+.capsule__gif--contain {
+  background: transparent;
+}
+
+.capsule__gif--contain img {
+  object-fit: contain;
+}
+
 .capsule__gif img.is-on {
   opacity: 1;
 }
