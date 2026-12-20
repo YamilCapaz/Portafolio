@@ -674,111 +674,137 @@ body.is-dark .cursor::after {
   }
 }
 
-/* ---------- colofón (cierre, después del último proyecto) ---------- */
+/* ---------- cierre: explosión blanca + colofón centrado ---------- */
+.end-burst {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  border-radius: 50%;
+  background-color: #ffffff;
+  transform: translate3d(-50%, -50%, 0) scale(0);
+  transition: transform 0.72s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+  z-index: 3;
+  will-change: transform;
+}
+
+.end-burst--on {
+  transform: translate3d(-50%, -50%, 0) scale(1);
+}
+
 .colofon {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: min(560px, 86vw);
-  max-height: 92dvh;
+  width: min(820px, 88vw);
+  max-height: 94dvh;
   overflow-y: auto;
   transform: translate3d(-50%, -50%, 0);
-  color: #ffffff;
-  font: 400 15px/1.55 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  color: #000000;
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   opacity: 0;
   pointer-events: none;
   z-index: 4;
 }
 
-.colofon__label {
-  margin: 0 0 10px;
-  font-size: 11px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.5);
+.colofon a {
+  color: inherit;
+  text-decoration: none;
 }
 
+.colofon__seal {
+  width: 38px;
+  height: auto;
+  color: var(--logo-color);
+  margin-bottom: 4vh;
+}
+
+/* el texto del colofón con la misma voz que la bio del inicio */
 .colofon__text {
-  margin: 0 0 22px;
-  text-wrap: pretty;
+  margin: 0 0 3.2vh;
+  max-width: 30ch;
+  font-size: clamp(18px, min(2vw, 3.4vh), 30px);
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  font-weight: 500;
+  text-wrap: balance;
+}
+
+.colofon .word {
+  display: inline-block;
 }
 
 .colofon__accent {
   color: var(--logo-color);
 }
 
-.colofon__index,
-.colofon__contact {
-  list-style: none;
-  margin: 0 0 34px;
-  padding: 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.25);
-}
-
-.colofon__index li,
-.colofon__contact li {
+/* sumario: los proyectos en una línea, como un índice de créditos */
+.colofon__index {
   display: flex;
-  align-items: baseline;
-  gap: 10px;
-  padding: 9px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 22px;
+  margin-bottom: 7vh;
+  font-size: 14px;
+  color: rgba(0, 0, 0, 0.55);
 }
 
-/* índice: título … número de página, como el sumario de un libro */
 .colofon__index button {
   all: unset;
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  width: 100%;
   cursor: pointer;
+  transition: color 0.2s ease;
 }
 
-.colofon__index button::after {
-  content: "";
-  order: 1;
-  flex: 1;
-  border-bottom: 1px dotted rgba(255, 255, 255, 0.35);
-}
-
-.colofon__index .num {
-  order: 2;
-  font-variant-numeric: tabular-nums;
-  color: rgba(255, 255, 255, 0.5);
-}
-
-.colofon__contact span {
-  width: 92px;
-  flex: none;
-  color: rgba(255, 255, 255, 0.5);
-}
-
-.colofon__contact a,
-.colofon__index .name {
-  color: #ffffff;
-  text-decoration: none;
-  background: linear-gradient(var(--logo-color), var(--logo-color)) 0 100% / 0 1px no-repeat;
-  transition: background-size 0.35s ease, color 0.2s ease;
-}
-
-.colofon__contact a:hover,
-.colofon__contact a:focus-visible,
-.colofon__index button:hover .name,
-.colofon__index button:focus-visible .name {
+.colofon__index button sup {
+  font-size: 9px;
+  margin-right: 4px;
   color: var(--logo-color);
-  background-size: 100% 1px;
 }
 
-.colofon__seal {
+.colofon__index button:hover,
+.colofon__index button:focus-visible {
+  color: #000000;
+}
+
+/* el correo es lo más grande del cierre: es la invitación */
+.colofon__mail {
+  font-size: clamp(26px, min(4.4vw, 7vh), 68px);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+  background: linear-gradient(var(--logo-color), var(--logo-color)) 50% 100% / 0 3px no-repeat;
+  padding-bottom: 6px;
+  transition: background-size 0.45s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s ease;
+}
+
+.colofon__mail:hover,
+.colofon__mail:focus-visible {
+  color: var(--logo-color);
+  background-size: 100% 3px;
+}
+
+.colofon__links {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.5);
+  gap: 28px;
+  margin: 2.4vh 0 6vh;
+  font-size: 16px;
 }
 
-.colofon__seal svg {
-  width: 26px;
-  height: auto;
+.colofon__links a:hover,
+.colofon__links a:focus-visible {
   color: var(--logo-color);
+}
+
+.colofon__copy {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(0, 0, 0, 0.45);
 }

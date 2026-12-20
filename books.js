@@ -206,6 +206,20 @@ const readerClose = $("reader-close");
 const label = $("cursor-label");
 const scrollSpace = document.querySelector(".scroll-space");
 const colofon = $("colofon");
+const burst = $("end-burst");
+let burstOn = false;
+// nace del punto del último proyecto en la línea de tiempo, como la negra nació del círculo de la flecha
+function setBurst(on) {
+  burstOn = on;
+  const dot = document.querySelector(".timeline__item:last-child .timeline__dot") || timeline;
+  const r = dot.getBoundingClientRect();
+  const cx = r.left + r.width / 2;
+  const cy = Math.min(r.top + r.height / 2, innerHeight - 20);
+  const d = Math.hypot(Math.max(cx, innerWidth - cx), Math.max(cy, innerHeight - cy)) * 2.08;
+  Object.assign(burst.style, { left: `${cx}px`, top: `${cy}px`, width: `${d}px`, height: `${d}px` });
+  burst.classList.toggle("end-burst--on", on);
+  document.body.classList.toggle("is-dark", !on); // el cursor vuelve a su versión para fondo claro
+}
 
 const N = PROJECTS.length;
 // una parada más al final (pos = N + 1) para el colofón
@@ -995,11 +1009,25 @@ const wordField = (() => {
     px = py = null;
     kick();
   });
+  let fixed = [];
+  let fixedWords = [];
   return {
+    // textos que cambian con cada proyecto (texto de la izquierda y cápsulas)
     set(...els) {
-      roots = els;
       words = [];
       els.forEach(wrap);
+      roots = [...fixed, ...els];
+      words = [...fixedWords, ...words];
+    },
+    // textos que no cambian (colofón)
+    keep(...els) {
+      const before = words;
+      words = [];
+      els.forEach(wrap);
+      fixed.push(...els);
+      fixedWords.push(...words);
+      roots = [...fixed, ...roots.filter((r) => !fixed.includes(r))];
+      words = [...before, ...words];
     },
   };
 })();
@@ -1189,8 +1217,9 @@ addEventListener(
 
 // sumario del colofón: cada proyecto con su "página" (su número de parada), y lleva de vuelta a él
 $("colofon-index").innerHTML = PROJECTS.map(
-  (p, i) => `<li><button type="button" data-i="${i}"><span class="name">${p.name}</span><span class="num">${String(i + 1).padStart(2, "0")}</span></button></li>`
+  (p, i) => `<button type="button" data-i="${i}"><sup>${String(i + 1).padStart(2, "0")}</sup>${p.name}</button>`
 ).join("");
+wordField.keep(colofon.querySelector(".colofon__text"));
 $("colofon-index").addEventListener("click", (e) => {
   const btn = e.target.closest("button[data-i]");
   if (btn) goTo(+btn.dataset.i + 1);
@@ -1380,9 +1409,13 @@ function frame() {
   const endK = smoothstep(f - (N - 1), 0.15, 0.6);
   uiK *= 1 - endK;
   wheelK *= 1 - endK;
-  colofon.style.opacity = smoothstep(f - (N - 1), 0.45, 0.95).toFixed(3);
-  colofon.style.pointerEvents = f - (N - 1) > 0.8 ? "auto" : "none";
-  colofon.style.transform = `translate3d(-50%, calc(-50% + ${((1 - smoothstep(f - (N - 1), 0.45, 1)) * 40).toFixed(1)}px), 0)`;
+  const endX = f - (N - 1); // 0 en el último libro, 1 en el colofón
+  // explosión blanca: se dispara al pasar el último libro y se recoge al volver (con margen)
+  if (!burstOn && endX > 0.4) setBurst(true);
+  else if (burstOn && endX < 0.3) setBurst(false);
+  colofon.style.opacity = smoothstep(endX, 0.6, 1).toFixed(3);
+  colofon.style.pointerEvents = endX > 0.8 ? "auto" : "none";
+  colofon.style.transform = `translate3d(-50%, calc(-50% + ${((1 - smoothstep(endX, 0.6, 1)) * 30).toFixed(1)}px), 0)`;
   capsulesEl.style.opacity = uiK.toFixed(3);
   timeline.style.opacity = wheelK.toFixed(3);
   capsulesEl.style.pointerEvents = uiK > 0.5 ? "auto" : "none";
