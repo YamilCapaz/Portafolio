@@ -33,8 +33,9 @@ const PROJECTS = [
     hideFolded: ["Material.006"],
     info: {
       FUNDAMENTO: `
-        <p>Proyecto académico que consistió en desarrollar un sistema gráfico para una publicación editorial, tomando como base teórica el libro <em>Autonomía y Diseño</em>, de Arturo Escobar.</p>
-        <p>A partir de la lectura y reflexión del texto, se propuso crear una revista dedicada a un diseñador, utilizando las ideas interpretadas del libro como punto de partida para construir su propuesta gráfica y editorial.</p>`,
+        <p>Proyecto de un taller de la UDP dictado por Antonia Necochea, junto al tipógrafo Felipe Sanzana, que consistió en desarrollar un sistema gráfico para una publicación editorial, tomando como base teórica el libro <em>Autonomía y Diseño</em>, de Arturo Escobar.</p>
+        <p>A partir de la lectura y reflexión del texto, se propuso crear una revista dedicada a un diseñador, utilizando las ideas interpretadas del libro como punto de partida para construir su propuesta gráfica y editorial. La base de todo el taller fue el trabajo de Eike König, diseñador alemán y fundador del estudio HORT, y de ahí nace la propuesta.</p>
+        <p>El nombre une dos ideas. Rupta es una ruta de expansión y, a la vez, una ruptura. Más adelante, el nombre volvió a aparecer como la casa editorial ficticia de Revista Artista.</p>`,
       CONCEPTO: `
         <h3>Frase conceptual</h3>
         <p>Al romper las fronteras de la mente, expandimos el diseño como un idioma universal, donde experimentar y equivocarse se convierte en parte de su belleza.</p>
@@ -1127,12 +1128,18 @@ addEventListener(
   (e) => {
     if (e.ctrlKey) return; // zoom del navegador
     if (reading) return e.preventDefault();
-    // dentro de un panel con scroll propio (cápsulas, texto) se deja trabajar a ese panel
-    if (e.target.closest?.(".capsule__scroll, .intro-text")) return;
     const pos = goingTo ?? scrollPos();
     if (pos < -0.05) return; // aún en la intro: scroll normal
     const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
     const dir = Math.sign(d);
+    // dentro de un panel con scroll propio (cápsulas, texto) se deja trabajar a ese panel,
+    // pero solo si aún puede avanzar hacia ese lado; si no, la rueda pasa de libro
+    // (antes, con el cursor sobre un texto corto, la rueda no hacía nada)
+    const panel = e.target.closest?.(".capsule__scroll, .intro-text");
+    if (panel && !wheelLocked) {
+      const room = dir > 0 ? panel.scrollHeight - panel.clientHeight - panel.scrollTop : panel.scrollTop;
+      if (Math.abs(e.deltaY) >= Math.abs(e.deltaX) && room > 1) return;
+    }
     const here = Math.round(pos);
     if (dir < 0 && here === 0 && goingTo === null) return; // desde PROYECTOS hacia arriba: scroll libre
     e.preventDefault();
