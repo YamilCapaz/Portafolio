@@ -300,22 +300,104 @@ body::-webkit-scrollbar {
   will-change: transform, opacity;
 }
 
-/* pista bajo PROYECTOS: cómo se usan los libros (se va al tocar el primero) */
+/* controles bajo PROYECTOS, como las indicaciones en pantalla de un videojuego:
+   un botón con su ícono y la acción al lado (se van al tocar el primer libro) */
 .projects-hint {
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(50% + clamp(46px, 11.5vw, 184px) * 0.62);
-  margin: 0;
-  color: rgba(255, 255, 255, 0.72);
-  font: 500 13px/1.4 var(--font);
-  letter-spacing: 0.06em;
-  text-align: center;
+  top: calc(50% + clamp(46px, 11.5vw, 184px) * 0.66);
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 14px 34px;
+  color: #ffffff;
   transition: opacity 0.5s ease;
 }
 
 .projects-hint--used {
   opacity: 0;
+}
+
+.prompt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.15;
+}
+
+.prompt i {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.9);
+}
+
+.prompt svg {
+  width: 34px;
+  height: 34px;
+  overflow: visible;
+}
+
+.prompt b {
+  display: block;
+  font-weight: 500;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.prompt em {
+  display: block;
+  font-style: normal;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.prompt b + em {
+  margin-top: 3px;
+}
+
+/* los íconos se mueven como en un tutorial: el botón se presiona, las flechas empujan, la rueda gira */
+.prompt .btn {
+  animation: prompt-press 1.6s ease-in-out infinite;
+}
+
+.prompt--drag .arr {
+  animation: prompt-drag 1.6s ease-in-out infinite;
+  transform-origin: 20px 20px;
+}
+
+.prompt--wheel .whl {
+  animation: prompt-wheel 1.2s ease-in-out infinite;
+}
+
+@keyframes prompt-press {
+  0%, 100% { opacity: 0.25; }
+  40%, 70% { opacity: 1; }
+}
+
+@keyframes prompt-drag {
+  0%, 100% { transform: scaleX(1); }
+  50% { transform: scaleX(1.18); }
+}
+
+@keyframes prompt-wheel {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(2.5px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prompt .btn,
+  .prompt--drag .arr,
+  .prompt--wheel .whl {
+    animation: none;
+  }
 }
 
 .title-particles {

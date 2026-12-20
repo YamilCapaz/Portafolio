@@ -161,7 +161,7 @@ window.addEventListener("load", () => {
 
   // ---- Bio: cada palabra es un span, para entintarla con el scroll y moverla con el cursor ----
   const bioText = bio?.querySelector(".bio__text");
-  const KEYWORDS = /^(editorial|retícula|respirar|gente|error|práctica)\b/i;
+  const KEYWORDS = /^(editorial|retícula|respirar|gente|error)\b/i;
   const words = [];
   if (bioText) {
     const split = (node, accent) => {
