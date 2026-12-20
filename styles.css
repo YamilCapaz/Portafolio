@@ -686,7 +686,7 @@ body.is-dark .cursor::after {
   transform: translate3d(-50%, -50%, 0) scale(0);
   transition: transform 0.72s cubic-bezier(0.16, 1, 0.3, 1);
   pointer-events: none;
-  z-index: 3;
+  z-index: 1; /* bajo el lienzo 3D: las miniaturas de los libros se dibujan sobre el blanco */
   will-change: transform;
 }
 
@@ -698,9 +698,7 @@ body.is-dark .cursor::after {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: min(820px, 88vw);
-  max-height: 94dvh;
-  overflow-y: auto;
+  width: min(980px, 92vw);
   transform: translate3d(-50%, -50%, 0);
   display: flex;
   flex-direction: column;
@@ -744,61 +742,103 @@ body.is-dark .cursor::after {
   color: var(--logo-color);
 }
 
-/* sumario: los proyectos en una línea, como un índice de créditos */
+/* sumario: cada proyecto en miniatura 3D, colgando de su nombre (se arrastra por la página) */
 .colofon__index {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 6px 22px;
-  margin-bottom: 7vh;
-  font-size: 14px;
-  color: rgba(0, 0, 0, 0.55);
+  gap: 0 18px;
+  margin-bottom: 4vh;
 }
 
-.colofon__index button {
+.mini {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  z-index: 1;
+}
+
+.mini--drag {
+  z-index: 2;
+}
+
+.mini__tag {
   all: unset;
-  cursor: pointer;
-  transition: color 0.2s ease;
+  position: relative;
+  padding: 4px 10px;
+  border: 1px solid rgba(0, 0, 0, 0.8);
+  border-radius: 999px;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  background: #ffffff;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-.colofon__index button sup {
-  font-size: 9px;
+/* el hilo que une el nombre con su libro */
+.mini__tag::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 1px;
+  height: 18px;
+  background: rgba(0, 0, 0, 0.8);
+}
+
+.mini__tag sup {
+  font-size: 8px;
   margin-right: 4px;
   color: var(--logo-color);
 }
 
-.colofon__index button:hover,
-.colofon__index button:focus-visible {
-  color: #000000;
+.mini__tag:hover,
+.mini__tag:focus-visible {
+  background: #000000;
+  color: #ffffff;
 }
 
-/* el correo es lo más grande del cierre: es la invitación */
-.colofon__mail {
-  font-size: clamp(26px, min(4.4vw, 7vh), 68px);
-  font-weight: 600;
-  letter-spacing: -0.035em;
-  line-height: 1.05;
-  background: linear-gradient(var(--logo-color), var(--logo-color)) 50% 100% / 0 3px no-repeat;
-  padding-bottom: 6px;
-  transition: background-size 0.45s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s ease;
+.mini--drag .mini__tag {
+  cursor: grabbing;
 }
 
-.colofon__mail:hover,
-.colofon__mail:focus-visible {
-  color: var(--logo-color);
-  background-size: 100% 3px;
+.mini__stage {
+  width: 130px;
+  height: 150px;
+  margin-top: 18px;
+  cursor: grab;
+  touch-action: none;
 }
 
+.mini__stage:active {
+  cursor: grabbing;
+}
+
+/* contacto: correo, Instagram y teléfono con el mismo peso */
 .colofon__links {
   display: flex;
-  gap: 28px;
-  margin: 2.4vh 0 6vh;
-  font-size: 16px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 34px;
+  margin: 0 0 5vh;
+  font-size: clamp(16px, 1.5vw, 20px);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.colofon__links a {
+  background: linear-gradient(var(--logo-color), var(--logo-color)) 50% 100% / 0 1px no-repeat;
+  padding-bottom: 3px;
+  transition: background-size 0.4s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s ease;
 }
 
 .colofon__links a:hover,
 .colofon__links a:focus-visible {
   color: var(--logo-color);
+  background-size: 100% 1px;
 }
 
 .colofon__copy {

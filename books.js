@@ -1216,14 +1216,66 @@ addEventListener(
 );
 
 // sumario del colofón: cada proyecto con su "página" (su número de parada), y lleva de vuelta a él
+// Sumario del colofón: cada proyecto en miniatura 3D, colgando de su nombre.
+// Arrastrar el libro lo gira; arrastrar el nombre lo mueve por la página; un clic en el nombre
+// lleva de vuelta al proyecto. El libro se dibuja en el mismo lienzo 3D, sobre su casilla.
 $("colofon-index").innerHTML = PROJECTS.map(
-  (p, i) => `<button type="button" data-i="${i}"><sup>${String(i + 1).padStart(2, "0")}</sup>${p.name}</button>`
+  (p, i) => `<div class="mini" data-i="${i}">
+      <button class="mini__tag" type="button"><sup>${String(i + 1).padStart(2, "0")}</sup>${p.name}</button>
+      <div class="mini__stage" aria-label="Girar ${p.name}"></div>
+    </div>`
 ).join("");
 wordField.keep(colofon.querySelector(".colofon__text"));
-$("colofon-index").addEventListener("click", (e) => {
-  const btn = e.target.closest("button[data-i]");
-  if (btn) goTo(+btn.dataset.i + 1);
+const minis = [...colofon.querySelectorAll(".mini")].map((el) => {
+  const m = { el, stage: el.querySelector(".mini__stage"), x: 0, y: 0, rx: 0, ry: 0, vx: 0, vy: 0, held: false };
+  const b = books[+el.dataset.i];
+  b.mini = m;
+  // girar
+  m.stage.addEventListener("pointerdown", (e) => {
+    m.stage.setPointerCapture(e.pointerId);
+    m.held = { x: e.clientX, y: e.clientY };
+    m.vx = m.vy = 0;
+  });
+  m.stage.addEventListener("pointermove", (e) => {
+    if (!m.held) return;
+    const dx = e.clientX - m.held.x;
+    const dy = e.clientY - m.held.y;
+    m.held = { x: e.clientX, y: e.clientY };
+    m.vy = dx * 0.012;
+    m.vx = dy * 0.012;
+    m.ry += m.vy;
+    m.rx = clamp(m.rx + m.vx, -1.2, 1.2);
+  });
+  const drop = () => (m.held = false);
+  m.stage.addEventListener("pointerup", drop);
+  m.stage.addEventListener("pointercancel", drop);
+  // mover (desde el nombre)
+  const tag = el.querySelector(".mini__tag");
+  let grab = null;
+  tag.addEventListener("pointerdown", (e) => {
+    tag.setPointerCapture(e.pointerId);
+    grab = { x: e.clientX - m.x, y: e.clientY - m.y, moved: 0 };
+    el.classList.add("mini--drag");
+  });
+  tag.addEventListener("pointermove", (e) => {
+    if (!grab) return;
+    const nx = e.clientX - grab.x;
+    const ny = e.clientY - grab.y;
+    grab.moved += Math.abs(nx - m.x) + Math.abs(ny - m.y);
+    m.x = nx;
+    m.y = ny;
+    el.style.transform = `translate3d(${m.x}px, ${m.y}px, 0)`;
+  });
+  const release = () => {
+    if (grab && grab.moved < 4) goTo(+el.dataset.i + 1); // fue un clic
+    grab = null;
+    el.classList.remove("mini--drag");
+  };
+  tag.addEventListener("pointerup", release);
+  tag.addEventListener("pointercancel", () => ((grab = null), el.classList.remove("mini--drag")));
+  return m;
 });
+const MINI_H = 118; // alto del libro en miniatura, en píxeles
 
 const activeIndex = () => clamp(Math.round(scrollPos() - 1), 0, N - 1);
 const activeBook = () => (scrollPos() > 0.5 ? books[activeIndex()] : null);
@@ -1431,7 +1483,41 @@ function frame() {
   const tf = clamp(f, 0, N - 1);
   drawWheel(tf, ai);
 
+  // en el colofón los libros dejan la fila y se dibujan en miniatura sobre sus casillas
+  const miniK = smoothstep(endX, 0.6, 1);
+  canvas.style.pointerEvents = endX > 0.5 ? "none" : "";
   for (const b of books) {
+    if (miniK > 0 && b.model && b.mini) {
+      const m = b.mini;
+      const r = m.stage.getBoundingClientRect();
+      b.outer.visible = true;
+      b.outer.position.set(
+        ((r.left + r.width / 2) / innerWidth - 0.5) * view.w,
+        -((r.top + r.height / 2) / innerHeight - 0.5) * VIEW_H,
+        0
+      );
+      if (!m.held) {
+        // la inercia del arrastre se apaga y el libro vuelve a mirar de frente (la vuelta completa más cercana)
+        m.ry += m.vy;
+        m.rx += m.vx;
+        m.vy *= 0.92;
+        m.vx *= 0.85;
+        if (Math.abs(m.vy) < 0.01) m.ry += (Math.round(m.ry / (Math.PI * 2)) * Math.PI * 2 - m.ry) * 0.06;
+        m.rx *= 0.93;
+      }
+      // mismo vaivén suave que los libros flotando
+      b.outer.rotation.set(
+        m.rx + Math.cos(time * 0.5 + b.phase) * 0.05 * sway,
+        m.ry - 0.28 + Math.sin(time * 0.4 + b.phase) * 0.12 * sway,
+        0
+      );
+      b.outer.scale.setScalar((((MINI_H / innerHeight) * VIEW_H) / (b.fitH || b.S.h)) * miniK);
+      if (b.box) {
+        b.box.visible = true;
+        b.box.material.opacity = 1;
+      }
+      continue;
+    }
     const d = f - b.i;
     b.outer.visible = Math.abs(d) < 1.15 && !!b.model;
     const isActive = pos > 0.5 && b.i === ai;
