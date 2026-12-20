@@ -71,7 +71,9 @@ const PROJECTS = [
     frames: { closeFrom: 110, closeTo: 150 },
     info: {
       FUNDAMENTO: `
-        <p>Proyecto académico que consistió en desarrollar un libro de artista a partir de la elección de un artista y su universo visual. El encargo establecía un mínimo de páginas y exigía definir cuidadosamente el formato de la publicación, considerando que sus dimensiones y características debían relacionarse con el artista seleccionado.</p>`,
+        <p>Proyecto del ramo del profesor Patricio Albornoz, que consistió en desarrollar un libro de artista a partir de la elección de un artista y su universo visual. El encargo establecía un mínimo de páginas y exigía definir cuidadosamente el formato de la publicación, considerando que sus dimensiones y características debían relacionarse con el artista seleccionado.</p>
+        <p>Lo desarrollé junto a Fernando Bazaes, quien propuso <em>Exit Through the Gift Shop</em>, el documental sobre Thierry Guetta y su encuentro con Banksy. Me interesó la pregunta abierta que deja al final, ¿es real lo que vemos o todo es una obra más?</p>
+        <p>El formato de 17,8 × 21,6 cm se eligió para aprovechar al máximo el muralismo de Banksy en la página.</p>`,
       CONCEPTO: `
         <p>La propuesta se construyó a partir de las sensaciones que transmite la evolución de Thierry Guetta. El libro comienza con una composición saturada, cargada de textos y elementos desordenados, buscando representar su obsesión inicial por registrar todo lo que lo rodea.</p>
         <p>A medida que avanza, la publicación pierde densidad y adquiere mayor espacio y libertad en su composición, reflejando un cambio en su forma de relacionarse con el arte. Así, la transformación del personaje se traduce en una experiencia de lectura que pasa de lo abrumador a lo liviano y desestructurado.</p>`,
@@ -1106,6 +1108,9 @@ const STEP_MS = 850;
 let goingTo = null;
 let wheelIdle = null;
 let wheelLocked = false;
+let wheelAt = 0; // último evento de rueda
+let wheelAbs = 0; // su intensidad
+let stepAt = 0; // último paso dado
 
 const releaseWheel = () => {
   if (goingTo !== null) wheelIdle = setTimeout(releaseWheel, 120);
@@ -1128,26 +1133,30 @@ addEventListener(
   (e) => {
     if (e.ctrlKey) return; // zoom del navegador
     if (reading) return e.preventDefault();
+    // dentro de un panel con scroll propio (cápsulas, texto) se deja trabajar a ese panel
+    if (e.target.closest?.(".capsule__scroll, .intro-text")) return;
     const pos = goingTo ?? scrollPos();
     if (pos < -0.05) return; // aún en la intro: scroll normal
     const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
     const dir = Math.sign(d);
-    // dentro de un panel con scroll propio (cápsulas, texto) se deja trabajar a ese panel,
-    // pero solo si aún puede avanzar hacia ese lado; si no, la rueda pasa de libro
-    // (antes, con el cursor sobre un texto corto, la rueda no hacía nada)
-    const panel = e.target.closest?.(".capsule__scroll, .intro-text");
-    if (panel && !wheelLocked) {
-      const room = dir > 0 ? panel.scrollHeight - panel.clientHeight - panel.scrollTop : panel.scrollTop;
-      if (Math.abs(e.deltaY) >= Math.abs(e.deltaX) && room > 1) return;
-    }
     const here = Math.round(pos);
     if (dir < 0 && here === 0 && goingTo === null) return; // desde PROYECTOS hacia arriba: scroll libre
     e.preventDefault();
-    // un gesto = un paso: se libera cuando el libro ya llegó y dejó de llegar inercia del trackpad
+    // Un gesto = un paso, pero un empujón nuevo puede dar otro paso aunque el libro aún no llegue,
+    // para saltar varios seguidos. Es nuevo si hubo una pausa en la rueda o si el empuje no decae
+    // (muescas de rueda seguidas); la inercia del trackpad, que solo decae, no cuenta.
+    // timeStamp es la hora del evento en el sistema: no se atrasa si la página va lenta.
+    const now = e.timeStamp;
+    const a = Math.abs(d);
+    const fresh = now - wheelAt > 100 || (a >= 40 && a >= wheelAbs);
+    wheelAt = now;
+    wheelAbs = a;
     clearTimeout(wheelIdle);
     wheelIdle = setTimeout(releaseWheel, 200);
-    if (wheelLocked || Math.abs(d) < 2 || !dir) return;
+    if (a < 2 || !dir) return;
+    if (wheelLocked && !(fresh && now - stepAt > 110)) return;
     wheelLocked = true;
+    stepAt = now;
     goTo(here + dir);
   },
   { passive: false }
