@@ -123,6 +123,7 @@ const PROJECTS = [
         <p>El libro tiene formato de bolsillo y va impreso en papel ahuesado, que no cansa la vista, algo que comprobamos con niños. Su grosor es intencional. No tiene más texto, sino una distribución más amplia, y busca quitarles desde pequeños el miedo a los libros gruesos, para que puedan decir «yo leí eso». En los testeos en colegios, la comprensión lectora aumentó en un 74%.</p>
         <p>La portada se construye con una figura retórica. Muestra el lugar donde se resuelve la desaparición del personaje, donde la X es un molino y la O, un balón.</p>
         <p>Como director de arte del montaje, llevé el concepto al espacio con una tela blanca con líneas sueltas de colores que imitan los dibujos de los niños en los testeos, láminas de desarrollo en los muros y, al centro, un mesón con la colección completa y una explicación bajo cada libro.</p>
+        <div class="capsule__gif capsule__video capsule__gif--tall" style="aspect-ratio:506 / 900"><video src="assets/veoleo/montaje.mp4" poster="assets/veoleo/montaje.jpg" muted loop playsinline autoplay preload="metadata" aria-label="Recorrido por el montaje de Veo Leo"></video></div>
         <p>Además, programé scripts para InDesign que agilizaron el trabajo del taller, como encadenar y desencadenar texto, crear cajas con un clic, mover la línea de tiempo página a página con precisión milimétrica y calcular el porcentaje de texto y de blanco de cada doble página, para ver el ritmo editorial de un vistazo.</p>`,
     },
   },
@@ -1100,13 +1101,12 @@ function renderCapsules(i) {
   ).join("");
   wordField.set(introText, capsulesEl);
   clearInterval(gifTimer);
-  const vid = capsulesEl.querySelector(".capsule__video video");
-  if (vid) {
+  // los videos se detienen con el cursor encima (puede haber video y fotos en el mismo proyecto)
+  for (const vid of capsulesEl.querySelectorAll(".capsule__video video")) {
     vid.addEventListener("pointerenter", () => vid.pause());
     vid.addEventListener("pointerleave", () => vid.play().catch(() => {}));
-    return;
   }
-  const box = capsulesEl.querySelector(".capsule__gif");
+  const box = capsulesEl.querySelector(".capsule__gif:not(.capsule__video)");
   if (!box) return;
   let paused = false;
   box.addEventListener("pointerenter", () => (paused = true));
