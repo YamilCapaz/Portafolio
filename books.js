@@ -134,7 +134,16 @@ const PROJECTS = [
     frontOnly: ["Material.002"],
     backOnly: ["Material.003"], // guarda: igual que en Veo Leo
     hideClosed: ["Material.004"],
-    info: {},
+    info: {
+      FUNDAMENTO: `
+        <p>Sensitiva es una revista que reúne a distintos diseñadores a partir de una pregunta amplia: ¿qué es diseñar desde Chile? Cada número nace de una entrevista. Este, la edición «Ecos», está dedicado al muralista Patricio Albornoz, conocido como Ecos.</p>
+        <p>Fue un proyecto del taller de Antonia Necochea en la UDP, en conjunto con el tipógrafo Felipe Sanzana. En esta edición estuve a cargo de la entrevista, la investigación, las ideas y la dirección del número.</p>`,
+      DESARROLLO: `
+        <p>La tipografía venía definida por el sistema de la revista, así que el trabajo se concentró en la composición: una diagramación dinámica dentro de lo ya establecido. Maqueté el número completo y construí su ritmo de lectura.</p>
+        <p>El color quedó reservado solo para las pinturas de Ecos. El resto de la revista se mantiene sobrio, para que su obra sea lo único que vibra en la página.</p>
+        <p>Los bloques de texto simulan edificios, el principal lienzo de Albornoz: columnas que se levantan en la página como los muros donde pinta.</p>
+        <p>Las imágenes se ubican, idealmente, en lo alto y a gran tamaño, como se mira un mural: hacia arriba.</p>`,
+    },
   },
   {
     name: "Revista Artista",
