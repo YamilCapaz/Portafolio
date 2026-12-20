@@ -326,7 +326,7 @@ const placeholderPage = (n, color, h) => {
   g.fillStyle = n === 1 || n === 2 ? color : "#f2efe8";
   g.fillRect(0, 0, c.width, c.height);
   g.fillStyle = "#c9c3b6";
-  g.font = "600 120px Helvetica, Arial, sans-serif";
+  g.font = '600 120px "Work Sans", Arial, sans-serif';
   g.textAlign = "center";
   g.fillText(String(n), c.width / 2, c.height / 2 + 40);
   const t = new THREE.CanvasTexture(c);
