@@ -54,7 +54,7 @@ const PROJECTS = [
     gif: { capsule: "DESARROLLO", dir: "assets/rupta/gif/", count: 7 },
   },
   {
-    name: "Banksy",
+    name: "Exit Through the Gift Shop",
     model: "models/banksy.glb",
     fold: true, // empieza dentro del contenedor
     firstLabel: "sacar",
