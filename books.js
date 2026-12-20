@@ -1375,6 +1375,9 @@ function buildGrains() {
     return g.getImageData(0, 0, w, h).data;
   };
   const fill = draw(0);
+  const ccx = r.left - cr.left + r.width / 2; // centro de la palabra: desde ahí "explotan"
+  const ccy = r.top - cr.top + r.height / 2;
+  const reach = Math.hypot(w, h);
   const halo = draw(Math.max(6, fs * 0.06));
   const list = [];
   const step = 2;
@@ -1389,8 +1392,14 @@ function buildGrains() {
       else continue;
       const hx = x + Math.random() * 1.5;
       const hy = y + Math.random() * 1.5;
+      // dónde queda la partícula con la palabra explotada: hacia afuera desde el centro,
+      // más lejos cuanto más lejos está en la palabra, y con algo de azar
+      const ang = Math.atan2(hy - ccy, hx - ccx) + (Math.random() - 0.5) * 0.9;
+      const dist = (0.35 + Math.random() * 0.9) * reach * (0.45 + 0.55 * Math.min(1, Math.hypot(hx - ccx, hy - ccy) / (r.width / 2)));
       list.push({
         hx, hy, x: hx, y: hy, vx: 0, vy: 0,
+        ox: Math.cos(ang) * dist,
+        oy: Math.sin(ang) * dist,
         ph: Math.random() * 6.28,
         sp: 0.25 + Math.random() * 0.55,
         amp: inside > 0.5 ? 0.6 : 2 + Math.random() * 4, // la letra casi quieta, el polvo deriva
@@ -1403,21 +1412,18 @@ function buildGrains() {
   scatterGrains();
 }
 
-// dispersa las partículas para que vuelvan a armar la palabra (al entrar a PROYECTOS)
+// al entrar a PROYECTOS las partículas parten explotadas (fuera de la palabra)
 function scatterGrains() {
   if (!grains) return;
-  const w = titleCanvas.width;
-  const h = titleCanvas.height;
   for (const p of grains) {
-    const a = Math.random() * Math.PI * 2;
-    const d = (0.25 + Math.random() * 0.6) * Math.max(w, h) * 0.5;
-    p.x = p.hx + Math.cos(a) * d;
-    p.y = p.hy + Math.sin(a) * d * 0.6;
+    p.x = p.hx + p.ox;
+    p.y = p.hy + p.oy;
     p.vx = p.vy = 0;
   }
 }
 
-function drawGrains(time) {
+// boom: 1 = explotada, 0 = palabra armada (lo maneja el scroll: una explosión en reversa)
+function drawGrains(time, boom = 0) {
   if (!grains) return;
   const w = titleCanvas.width;
   const h = titleCanvas.height;
@@ -1427,11 +1433,16 @@ function drawGrains(time) {
   const mx = mouse ? mouse.x - cr.left : -1e4;
   const my = mouse ? mouse.y - cr.top : -1e4;
   const R = 110;
+  const e = boom * boom; // se junta rápido al final, como una implosión
+  const turn = boom * 0.7; // y gira un poco mientras se junta
+  const tc = Math.cos(turn);
+  const ts = Math.sin(turn);
+  const pull = 0.05 + boom * 0.07;
   for (const p of grains) {
-    const tx = p.hx + Math.sin(time * p.sp + p.ph) * p.amp;
-    const ty = p.hy + Math.cos(time * p.sp * 0.8 + p.ph * 1.3) * p.amp;
-    let fx = (tx - p.x) * 0.05;
-    let fy = (ty - p.y) * 0.05;
+    const tx = p.hx + (p.ox * tc - p.oy * ts) * e + Math.sin(time * p.sp + p.ph) * p.amp;
+    const ty = p.hy + (p.ox * ts + p.oy * tc) * e + Math.cos(time * p.sp * 0.8 + p.ph * 1.3) * p.amp;
+    let fx = (tx - p.x) * pull;
+    let fy = (ty - p.y) * pull;
     const dx = p.x - mx;
     const dy = p.y - my;
     const d2 = dx * dx + dy * dy;
@@ -1507,7 +1518,10 @@ function frame() {
   const introK = clamp(pos, 0, 1);
   intro.style.opacity = String(1 - smoothstep(introK, 0.05, 0.6));
   intro.style.transform = `translate3d(0, ${(-introK * innerHeight * 0.5).toFixed(1)}px, 0)`;
-  if (introK < 0.7) drawGrains(time);
+  // explosión en reversa: al llegar, las partículas están explotadas y el scroll las junta
+  const boom = 1 - smoothstep(pos, -0.9, -0.12);
+  if (introK < 0.7) drawGrains(time, boom);
+  hint?.style.setProperty("--k", (1 - smoothstep(boom, 0.02, 0.25)).toFixed(3)); // los controles, con la palabra ya armada
 
   const mix = reading ? reading.mix : 0;
   // texto y cápsulas se apagan mientras los libros se cruzan y vuelven con el siguiente proyecto

@@ -315,8 +315,12 @@ body::-webkit-scrollbar {
   transition: opacity 0.5s ease;
 }
 
+.projects-hint {
+  opacity: var(--k, 1);
+}
+
 .projects-hint--used {
-  opacity: 0;
+  opacity: 0 !important;
 }
 
 .prompt {
@@ -328,18 +332,15 @@ body::-webkit-scrollbar {
 }
 
 .prompt i {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.1);
-  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.9);
+  display: block;
+  margin: 0 6px; /* aire para las flechas que salen del círculo */
 }
 
+/* el círculo es el mouse: la línea horizontal separa los botones, la vertical los divide */
 .prompt svg {
-  width: 34px;
-  height: 34px;
+  display: block;
+  width: 44px;
+  height: 44px;
   overflow: visible;
 }
 
@@ -371,6 +372,7 @@ body::-webkit-scrollbar {
 .prompt--drag .arr {
   animation: prompt-drag 1.6s ease-in-out infinite;
   transform-origin: 20px 20px;
+  transform-box: view-box;
 }
 
 .prompt--wheel .whl {
@@ -389,7 +391,7 @@ body::-webkit-scrollbar {
 
 @keyframes prompt-wheel {
   0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(2.5px); }
+  50% { transform: translateY(3px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
