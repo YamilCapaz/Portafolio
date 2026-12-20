@@ -235,8 +235,8 @@ function setBurst(on) {
 
 const N = PROJECTS.length;
 // una parada más al final (pos = N + 1) para el colofón
-scrollSpace.style.height = `${500 + 100 * (N + 1)}vh`;
-const introEnd = () => innerHeight * 4.0; // largo de la intro: INTRO_VH en script.js
+scrollSpace.style.height = `${600 + 100 * (N + 1)}vh`;
+const introEnd = () => innerHeight * 5.0; // largo de la intro: INTRO_VH en script.js
 const scrollPos = () => (scrollY - introEnd()) / innerHeight; // 0 = PROYECTOS, i+1 = libro i
 
 // =====================================================================================

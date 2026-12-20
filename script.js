@@ -5,7 +5,7 @@ window.addEventListener("load", () => {
   document.documentElement.classList.add("sin-3d");
   document.getElementById("fallback")?.removeAttribute("hidden");
   const space = document.querySelector(".scroll-space");
-  if (space) space.style.height = "500vh"; // la intro y una pantalla para las portadas
+  if (space) space.style.height = "600vh"; // la intro (5 pantallas) y una para las portadas
 });
 
 (() => {
@@ -161,7 +161,7 @@ window.addEventListener("load", () => {
 
   // ---- Bio: cada palabra es un span, para entintarla con el scroll y moverla con el cursor ----
   const bioText = bio?.querySelector(".bio__text");
-  const KEYWORDS = /^(editorial|jerarquías|rigor|detalle|carácter)\b/i;
+  const KEYWORDS = /^(editorial|retícula|respirar|gente|error|práctica)\b/i;
   const words = [];
   if (bioText) {
     const split = (node, accent) => {
@@ -229,7 +229,7 @@ window.addEventListener("load", () => {
 
   // La intro (logo → bio → explosión → PROYECTOS) ocupa INTRO_VH pantallas de scroll (books.js usa la misma cifra);
   // lo que sigue lo usa books.js para pasar de un libro a otro.
-  const INTRO_VH = 4.0;
+  const INTRO_VH = 5.0;
   const getScrollProgress = () =>
     clamp(window.scrollY / (window.innerHeight * INTRO_VH), 0, 1);
 
@@ -263,11 +263,12 @@ window.addEventListener("load", () => {
   };
 
   // Fases del scroll (fracción de la intro):
-  // 0.000 -> 0.289: el logo sube hasta salir y la flecha sube hasta la parte superior
-  // 0.153 -> 0.306: el texto aparece suavemente con opacidad
-  // 0.204 -> 0.544: el texto se entinta palabra por palabra; luego queda un rato completo
-  // 0.475 -> 0.764: el círculo de la flecha se rellena y explota en negro
-  // 0.764 -> 0.849: aparece PROYECTOS y los libros 3D (books.js)
+  // (fracciones de INTRO_VH = 5 pantallas)
+  // 0.000 -> 0.231: el logo sube hasta salir y la flecha sube hasta la parte superior
+  // 0.122 -> 0.245: el manifiesto aparece suavemente con opacidad
+  // 0.163 -> 0.635: el manifiesto se entinta palabra por palabra; luego queda un rato completo
+  // 0.580 -> 0.811: el círculo de la flecha se rellena y explota en negro
+  // 0.811 -> 0.879: aparece PROYECTOS y los libros 3D (books.js)
   const applyScrollScene = (
     scrollProgress,
     introScale = 1,
@@ -279,7 +280,7 @@ window.addEventListener("load", () => {
     const vh = window.innerHeight;
     const logoWidth = logo.offsetWidth || 300;
 
-    const travelPhase = clamp(scrollProgress / 0.289, 0, 1);
+    const travelPhase = clamp(scrollProgress / 0.2312, 0, 1);
     const logoVisible = travelPhase < 1;
     logo.style.visibility = logoVisible ? "visible" : "hidden";
 
@@ -313,25 +314,25 @@ window.addEventListener("load", () => {
     }
 
     if (bio) {
-      const bioOpacity = smoothstep(0.153, 0.306, scrollProgress);
+      const bioOpacity = smoothstep(0.1224, 0.2448, scrollProgress);
       const bioOffset = (1 - bioOpacity) * 10;
       bio.style.opacity = bioOpacity.toFixed(3);
       bio.style.transform = `translate3d(0, ${bioOffset.toFixed(2)}px, 0)`;
-      setInk(clamp((scrollProgress - 0.204) / 0.34, 0, 1));
+      setInk(clamp((scrollProgress - 0.1632) / 0.472, 0, 1));
     }
 
-    const fillProgress = clamp((scrollProgress - 0.475) / 0.289, 0, 1);
+    const fillProgress = clamp((scrollProgress - 0.58) / 0.2312, 0, 1);
     renderArrowFill(fillProgress);
 
     if (fillProgress >= 0.992) {
       triggerExplosion();
-    } else if (scrollProgress < 0.705 && isExploded) {
+    } else if (scrollProgress < 0.764 && isExploded) {
       reverseExplosion();
     }
 
     if (projectsSection) {
       const projectsOpacity = isExploded
-        ? smoothstep(0.764, 0.849, scrollProgress)
+        ? smoothstep(0.8112, 0.8792, scrollProgress)
         : 0;
       projectsActive = projectsOpacity > 0.01;
       projectsSection.classList.toggle("projects-section--visible", projectsActive);
