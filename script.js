@@ -1,3 +1,13 @@
+// Respaldo: si los libros 3D no pudieron arrancar (sin WebGL o sin three.js), se muestran
+// las portadas y el PDF. books.js marca window.__booksReady al terminar de arrancar.
+window.addEventListener("load", () => {
+  if (window.__booksReady) return;
+  document.documentElement.classList.add("sin-3d");
+  document.getElementById("fallback")?.removeAttribute("hidden");
+  const space = document.querySelector(".scroll-space");
+  if (space) space.style.height = "500vh"; // la intro y una pantalla para las portadas
+});
+
 (() => {
   const logo = document.getElementById("logo");
   const cursor = document.getElementById("cursor");

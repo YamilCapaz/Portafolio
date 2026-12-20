@@ -7,8 +7,8 @@
   <link rel="stylesheet" href="styles.css" />
   <script type="importmap">
     { "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+      "three": "./vendor/three/build/three.module.js",
+      "three/addons/": "./vendor/three/examples/jsm/"
     } }
   </script>
 </head>
@@ -27,6 +27,7 @@
     <section id="projects-section" class="projects-section" aria-label="Proyectos">
       <div id="projects-intro" class="projects-intro">
         <h1 class="projects-title">PROYECTOS</h1>
+        <p class="projects-hint">Arrastra los libros para girarlos · haz clic para abrirlos y hojearlos</p>
         <canvas id="title-particles" class="title-particles" aria-hidden="true"></canvas>
       </div>
       <canvas id="books" class="books" aria-label="Galería de proyectos"></canvas>
@@ -35,6 +36,24 @@
       <nav id="timeline" class="timeline" aria-label="Línea de tiempo de proyectos">
         <div id="timeline-track" class="timeline__track"></div>
       </nav>
+
+      <!-- respaldo: si el navegador no puede mostrar los libros en 3D, se ven sus portadas -->
+      <div id="fallback" class="fallback" hidden>
+        <p class="fallback__note">Este navegador no pudo mostrar los libros en 3D. Aquí están sus portadas, y el portafolio completo en PDF.</p>
+        <ul class="fallback__list">
+          <li><img src="assets/portadas/rupta.jpg" alt="Portada de Rupta" loading="lazy" /><b>Rupta</b><span>Revista desplegable · 21 × 27,4 cm</span></li>
+          <li><img src="assets/portadas/banksy.jpg" alt="Portada de Exit Through the Gift Shop" loading="lazy" /><b>Exit Through the Gift Shop</b><span>Libro de artista · 17,8 × 21,6 cm</span></li>
+          <li><img src="assets/portadas/veoleo.jpg" alt="Portada de Veo Leo" loading="lazy" /><b>Veo Leo</b><span>Libro del plan lector · 13 × 19 cm</span></li>
+          <li><img src="assets/portadas/sensitiva.jpg" alt="Portada de Sensitiva" loading="lazy" /><b>Sensitiva</b><span>Revista, edición «Ecos» · 17,7 × 25 cm</span></li>
+          <li><img src="assets/portadas/revista.jpg" alt="Portada de Revista Artista" loading="lazy" /><b>Revista Artista</b><span>Revista · 30 × 45 cm</span></li>
+        </ul>
+        <a class="fallback__pdf" href="portafolio-yamil-japaz.pdf" download>Descargar portafolio en PDF</a>
+        <p class="fallback__links">
+          <a href="mailto:yamil.japaz.karim@gmail.com">yamil.japaz.karim@gmail.com</a>
+          <a href="https://www.instagram.com/capaz.dsgn/" target="_blank" rel="noopener">@capaz.dsgn</a>
+          <a href="tel:+56923685460">+56 9 2368 5460</a>
+        </p>
+      </div>
 
       <!-- cierre: una explosión blanca (eco de la negra del inicio) abre el colofón -->
       <div id="end-burst" class="end-burst" aria-hidden="true"></div>
@@ -51,6 +70,7 @@
           <a href="https://www.instagram.com/capaz.dsgn/" target="_blank" rel="noopener">@capaz.dsgn</a>
           <a href="tel:+56923685460">+56 9 2368 5460</a>
         </p>
+        <a class="colofon__pdf" href="portafolio-yamil-japaz.pdf" download>Descargar portafolio en PDF</a>
         <p class="colofon__copy">© 2026 Yamil Japaz</p>
       </footer>
     </section>
@@ -129,6 +149,7 @@
   <div id="reader-ui" class="reader-ui" hidden>
     <button id="reader-close" class="reader-ui__close" type="button" aria-label="Cerrar">×</button>
     <div class="reader-ui__bar">
+      <button id="reader-prev" class="reader-ui__next" type="button" aria-label="Página anterior">←</button>
       <span id="reader-count" aria-live="polite"></span>
       <button id="reader-next" class="reader-ui__next" type="button" aria-label="Página siguiente">→</button>
     </div>

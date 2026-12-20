@@ -17,6 +17,8 @@ const PROJECTS = [
   {
     name: "Rupta",
     model: "models/rupta.glb",
+    // ficha técnica: aparece arriba del texto de la izquierda
+    ficha: [["Año", "2025"], ["Pieza", "Revista desplegable"], ["Formato", "21 × 27,4 cm"], ["Páginas", "16"], ["Programas", "InDesign · Illustrator · Photoshop"]],
     fold: true,
     pages: "assets/rupta/web/",
     count: 16,
@@ -57,6 +59,8 @@ const PROJECTS = [
   {
     name: "Exit Through the Gift Shop",
     model: "models/banksy.glb",
+    // ficha técnica: aparece arriba del texto de la izquierda
+    ficha: [["Pieza", "Libro de artista"], ["Formato", "17,8 × 21,6 cm"], ["Páginas", "48"], ["Papel", "Couché"], ["Rol", "Diseño y desarrollo, junto a Fernando Bazaes"], ["Programas", "InDesign · Illustrator · Photoshop"]],
     fold: true, // empieza dentro del contenedor
     firstLabel: "sacar",
     pages: "assets/banksy/couche/", // papel couché con sombra de lomo (originales planos en assets/banksy/web/)
@@ -89,6 +93,8 @@ const PROJECTS = [
   {
     name: "Veo Leo",
     model: "models/veoleo.glb",
+    // ficha técnica: aparece arriba del texto de la izquierda
+    ficha: [["Pieza", "Libro del plan lector, colección de 25"], ["Formato", "13 × 19 cm, de bolsillo"], ["Páginas", "432"], ["Papel", "Ahuesado"], ["Rol", "Elementos permanentes, márgenes y scripts para InDesign"], ["Programas", "InDesign · Illustrator · Photoshop"]],
     // 1 portada · 2 guarda · 3…429 las 427 páginas del PDF · 430 blanca · 431 guarda · 432 contraportada
     // (generadas con tools/papel_ahuesado.py; el papel ahuesado y la sombra del lomo se ponen en el lector)
     pages: "assets/veoleo/paginas/",
@@ -122,6 +128,8 @@ const PROJECTS = [
   {
     name: "Sensitiva",
     model: "models/sensitiva.glb",
+    // ficha técnica: aparece arriba del texto de la izquierda
+    ficha: [["Pieza", "Revista, edición «Ecos»"], ["Formato", "17,7 × 25 cm"], ["Páginas", "16"], ["Rol", "Maquetación, entrevista, investigación y dirección del número"], ["Programas", "InDesign · Illustrator · Photoshop"]],
     pages: "assets/sensitiva/paginas/",
     count: 16,
     size: { w: 0.177, h: 0.25, inner: 0.25 },
@@ -145,6 +153,8 @@ const PROJECTS = [
   {
     name: "Revista Artista",
     model: "models/revista.glb",
+    // ficha técnica: aparece arriba del texto de la izquierda
+    ficha: [["Pieza", "Revista"], ["Formato", "30 × 45 cm"], ["Páginas", "14"], ["Papel", "Couché"], ["Rol", "Maquetación completa y dirección general"], ["Programas", "InDesign · Illustrator · Photoshop"]],
     // 1 portada · 2 guarda · 3…11 páginas · 12 blanca · 13 guarda · 14 contraportada
     pages: "assets/revista/couche/", // papel couché como Banksy (originales en assets/revista/paginas/)
     // la guarda (Material.002) quedó volteada en el .blend: en el modelo se lee en espejo
@@ -202,6 +212,8 @@ const track = $("timeline-track");
 const readerUi = $("reader-ui");
 const readerCount = $("reader-count");
 const readerNext = $("reader-next");
+const readerPrev = $("reader-prev");
+const hint = intro.querySelector(".projects-hint");
 const readerClose = $("reader-close");
 const label = $("cursor-label");
 const scrollSpace = document.querySelector(".scroll-space");
@@ -463,6 +475,10 @@ function loadModel(b) {
     model.traverse((o) => o.isMesh && /^Contenedor/.test(o.name) && (b.box = o));
     setFrame(b, b.frame);
     b.onLoaded?.();
+  }, undefined, (err) => {
+    // si un libro no carga, los siguientes siguen cargando (queda su caja provisoria)
+    console.warn("No se pudo cargar", b.cfg.model, err);
+    b.onLoaded?.();
   });
 }
 
@@ -722,6 +738,7 @@ function updateReaderUi(b) {
   const right = r.k === r.leaves.length ? r.rightBase : r.first + 2 * r.k;
   readerCount.textContent = `${left} – ${right}  /  ${n}`;
   readerNext.disabled = r.k >= r.leaves.length;
+  readerPrev.disabled = r.k <= 0;
 }
 
 // =====================================================================================
@@ -800,6 +817,10 @@ function pageStep(step) {
 readerNext.addEventListener("click", (e) => {
   e.stopPropagation();
   pageStep(1);
+});
+readerPrev.addEventListener("click", (e) => {
+  e.stopPropagation();
+  pageStep(-1);
 });
 readerClose.addEventListener("click", (e) => {
   e.stopPropagation();
@@ -889,6 +910,7 @@ canvas.addEventListener("pointerdown", (e) => {
   const b = pick();
   if (!b) return;
   held = b;
+  hint?.classList.add("projects-hint--used");
   grab = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, t: performance.now(), moved: false };
   canvas.setPointerCapture(e.pointerId);
 });
@@ -1062,7 +1084,10 @@ function renderCapsules(i) {
       : p.video && p.video.capsule === t
       ? `<div class="capsule__gif capsule__video" style="aspect-ratio:${p.video.ratio}"><video src="${p.video.src}" poster="${p.video.poster}" muted loop playsinline autoplay preload="metadata"></video></div>`
       : "";
-  introText.innerHTML = noWidows(info[INTRO] || EMPTY_INFO);
+  const ficha = p.ficha
+    ? `<dl class="ficha">${p.ficha.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`
+    : "";
+  introText.innerHTML = ficha + noWidows(info[INTRO] || EMPTY_INFO);
   introText.scrollTop = 0;
   capsulesEl.innerHTML = CAPSULES.map(
     (t) => `<div class="capsule">
@@ -1210,6 +1235,9 @@ addEventListener(
 
 addEventListener("keydown", (e) => {
   if (reading || scrollPos() < -0.05) return;
+  if (e.altKey || e.metaKey || e.ctrlKey) return; // no robar los atajos del navegador (Alt+← = atrás)
+  // dentro de un texto con scroll propio, ↑↓ lo recorren a él
+  if (/Arrow(Up|Down)|Page/.test(e.key) && document.activeElement?.closest?.(".capsule__scroll, .intro-text")) return;
   const dir = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key];
   if (!dir) return;
   e.preventDefault();
@@ -1237,12 +1265,24 @@ addEventListener(
 // Sumario del colofón: cada proyecto en miniatura 3D, colgando de su nombre.
 // Arrastrar el libro lo gira; arrastrar el nombre lo mueve por la página; un clic en el nombre
 // lleva de vuelta al proyecto. El libro se dibuja en el mismo lienzo 3D, sobre su casilla.
-$("colofon-index").innerHTML = PROJECTS.map(
-  (p, i) => `<div class="mini" data-i="${i}">
+// Miniaturas a escala real entre sí: todas usan los mismos píxeles por metro (los modelos están
+// en metros), paradas sobre una misma base, con una regla en centímetros al lado.
+const PX_M = 420; // píxeles por metro: la revista (45 cm) mide 189 px
+const STAGE_H = 200;
+const cm = (m) => String(Math.round(m * 1000) / 10).replace(".", ",");
+$("colofon-index").innerHTML =
+  `<div class="ruler" style="--cm:${PX_M / 100}px;height:${STAGE_H}px" aria-hidden="true">${[0, 10, 20, 30, 40]
+    .map((k) => `<span style="bottom:${(k * PX_M) / 100}px">${k}</span>`)
+    .join("")}<em>cm</em></div>` +
+  PROJECTS.map((p, i) => {
+    const S = books[i].S;
+    const gap = Math.max(0, STAGE_H - S.h * PX_M - 6);
+    return `<div class="mini" data-i="${i}" style="--gap:${gap}px">
       <button class="mini__tag" type="button"><sup>${String(i + 1).padStart(2, "0")}</sup>${p.name}</button>
-      <div class="mini__stage" aria-label="Girar ${p.name}"></div>
-    </div>`
-).join("");
+      <div class="mini__stage" style="height:${STAGE_H}px" aria-label="Girar ${p.name}"></div>
+      <span class="mini__size">${cm(S.w)} × ${cm(S.h)} cm</span>
+    </div>`;
+  }).join("");
 wordField.keep(colofon.querySelector(".colofon__text"));
 const minis = [...colofon.querySelectorAll(".mini")].map((el) => {
   const m = { el, stage: el.querySelector(".mini__stage"), x: 0, y: 0, rx: 0, ry: 0, vx: 0, vy: 0, held: false };
@@ -1293,7 +1333,6 @@ const minis = [...colofon.querySelectorAll(".mini")].map((el) => {
   tag.addEventListener("pointercancel", () => ((grab = null), el.classList.remove("mini--drag")));
   return m;
 });
-const MINI_H = 118; // alto del libro en miniatura, en píxeles
 
 const activeIndex = () => clamp(Math.round(scrollPos() - 1), 0, N - 1);
 const activeBook = () => (scrollPos() > 0.5 ? books[activeIndex()] : null);
@@ -1511,7 +1550,7 @@ function frame() {
       b.outer.visible = true;
       b.outer.position.set(
         ((r.left + r.width / 2) / innerWidth - 0.5) * view.w,
-        -((r.top + r.height / 2) / innerHeight - 0.5) * VIEW_H,
+        -((r.bottom - ((b.fitH || b.S.h) * PX_M) / 2) / innerHeight - 0.5) * VIEW_H, // parado sobre la base
         0
       );
       if (!m.held) {
@@ -1529,7 +1568,7 @@ function frame() {
         m.ry - 0.28 + Math.sin(time * 0.4 + b.phase) * 0.12 * sway,
         0
       );
-      b.outer.scale.setScalar((((MINI_H / innerHeight) * VIEW_H) / (b.fitH || b.S.h)) * miniK);
+      b.outer.scale.setScalar(((PX_M / innerHeight) * VIEW_H) * miniK); // misma escala para todos
       if (b.box) {
         b.box.visible = true;
         b.box.material.opacity = 1;
@@ -1581,3 +1620,27 @@ function frame() {
   renderer.render(scene, camera);
 }
 frame();
+
+// =====================================================================================
+// cambio de tamaño de la ventana: todo se mide en altos de pantalla, así que se conserva
+// la posición en esas unidades (si no, el lector o el libro actual quedaban descuadrados)
+// =====================================================================================
+let keepFrac = scrollY / innerHeight;
+let resizing = 0;
+addEventListener("scroll", () => {
+  if (!resizing) keepFrac = scrollY / innerHeight;
+}, { passive: true });
+addEventListener("resize", () => {
+  clearTimeout(resizing);
+  resizing = setTimeout(() => (resizing = 0), 300);
+  scrollTo({ top: keepFrac * innerHeight, behavior: "instant" });
+  layout(); // el lector y los libros se reencuadran aunque el título esté oculto
+  if (burstOn) setBurst(true);
+  for (const b of books) {
+    if (!b.mini) continue;
+    b.mini.x = b.mini.y = 0; // las miniaturas arrastradas vuelven a su lugar
+    b.mini.el.style.transform = "";
+  }
+});
+if (location.search.includes("debug")) window.__books = books; // solo para pruebas
+window.__booksReady = true; // script.js muestra las portadas de respaldo si esto no llega

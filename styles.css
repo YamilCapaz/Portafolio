@@ -253,6 +253,24 @@ body::-webkit-scrollbar {
   will-change: transform, opacity;
 }
 
+/* pista bajo PROYECTOS: cómo se usan los libros (se va al tocar el primero) */
+.projects-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% + clamp(46px, 11.5vw, 184px) * 0.62);
+  margin: 0;
+  color: rgba(255, 255, 255, 0.72);
+  font: 500 13px/1.4 "Helvetica Neue", Helvetica, Arial, sans-serif;
+  letter-spacing: 0.06em;
+  text-align: center;
+  transition: opacity 0.5s ease;
+}
+
+.projects-hint--used {
+  opacity: 0;
+}
+
 .title-particles {
   position: absolute;
   inset: 0;
@@ -285,6 +303,30 @@ body::-webkit-scrollbar {
 
 .intro-text p {
   margin: 0 0 12px;
+}
+
+/* ficha técnica del libro, sobre el texto: dato a la izquierda, valor a la derecha */
+.ficha {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 5px 16px;
+  margin: 0 0 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.35);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.ficha dt {
+  color: rgba(255, 255, 255, 0.55);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 10px;
+  padding-top: 2px;
+}
+
+.ficha dd {
+  margin: 0;
 }
 
 .intro-text::-webkit-scrollbar {
@@ -811,8 +853,50 @@ body.is-dark .cursor::after {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
+  align-items: flex-end; /* todos los libros parados sobre la misma base */
   gap: 0 18px;
-  margin-bottom: 4vh;
+  margin-bottom: calc(4vh + 22px);
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.8); /* la base */
+}
+
+/* regla en centímetros: una marca por cm, más larga cada 5 y con número cada 10 */
+.ruler {
+  position: relative;
+  width: 34px;
+  margin-right: 6px;
+  background:
+    repeating-linear-gradient(to top, #000 0 1px, transparent 1px calc(var(--cm) * 5)) right bottom / 9px 100% no-repeat,
+    repeating-linear-gradient(to top, rgba(0, 0, 0, 0.55) 0 1px, transparent 1px var(--cm)) right bottom / 5px 100% no-repeat;
+  border-right: 1px solid #000;
+}
+
+.ruler span,
+.ruler em {
+  position: absolute;
+  right: 13px;
+  font-size: 9px;
+  font-style: normal;
+  line-height: 1;
+  transform: translateY(50%);
+  font-variant-numeric: tabular-nums;
+}
+
+.ruler em {
+  top: -14px;
+  transform: none;
+  color: rgba(0, 0, 0, 0.55);
+}
+
+.mini__size {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 10px;
+  color: rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
 }
 
 .mini {
@@ -849,7 +933,7 @@ body.is-dark .cursor::after {
   left: 50%;
   top: 100%;
   width: 1px;
-  height: 18px;
+  height: calc(18px + var(--gap, 0px)); /* el hilo baja hasta el borde superior de su libro */
   background: rgba(0, 0, 0, 0.8);
 }
 
@@ -870,8 +954,7 @@ body.is-dark .cursor::after {
 }
 
 .mini__stage {
-  width: 130px;
-  height: 150px;
+  width: 136px;
   margin-top: 18px;
   cursor: grab;
   touch-action: none;
@@ -911,4 +994,115 @@ body.is-dark .cursor::after {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: rgba(0, 0, 0, 0.45);
+}
+
+/* ---------- respaldo sin 3D ---------- */
+.fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: 0 5vw;
+  color: #ffffff;
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  text-align: center;
+  z-index: 5;
+}
+
+.fallback[hidden] {
+  display: none;
+}
+
+.fallback__note {
+  max-width: 46ch;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.fallback__list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fallback__list li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 150px;
+  font-size: 12px;
+}
+
+.fallback__list img {
+  width: 100%;
+  height: auto;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+}
+
+.fallback__list span {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 11px;
+}
+
+.fallback__pdf {
+  color: #ffffff;
+  border: 1px solid #ffffff;
+  border-radius: 999px;
+  padding: 10px 22px;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+}
+
+.fallback__pdf:hover {
+  background: #ffffff;
+  color: #000000;
+}
+
+/* sin 3D: no se dibujan el lienzo ni lo que depende de él */
+.sin-3d .books,
+.sin-3d .timeline,
+.sin-3d .capsules,
+.sin-3d .intro-text,
+.sin-3d .projects-intro {
+  display: none;
+}
+
+.fallback__links {
+  display: flex;
+  gap: 24px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.fallback__links a {
+  color: #ffffff;
+  text-decoration: none;
+}
+
+/* descarga del PDF en el colofón: mismo lenguaje de píldora que las etiquetas */
+.colofon__pdf {
+  display: inline-block;
+  margin: 0 0 3vh;
+  padding: 7px 16px;
+  border: 1px solid rgba(0, 0, 0, 0.8);
+  border-radius: 999px;
+  color: #000000;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  transition: background-color 0.2s ease;
+}
+
+.colofon__pdf:hover {
+  background: #f0f0f0;
 }
