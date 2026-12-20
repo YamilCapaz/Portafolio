@@ -151,7 +151,17 @@ const PROJECTS = [
     frames: { readFrom: 40, readTo: 80, closeFrom: 100, closeTo: 140 },
     frontOnly: ["Material.001", "Material.002"],
     hideClosed: ["Material.004"],
-    info: {},
+    info: {
+      FUNDAMENTO: `
+        <p>Proyecto del ramo de diseño editorial de la profesora Yvonne Trigueros. El encargo, con motivo de los 30 años de la UDP, era dedicar una publicación a alguien de la comunidad universitaria, desde el personal de aseo hasta alumnos y profesores, con total libertad de formato y temática.</p>
+        <p>Elegí a Camila Ramírez, artista y profesora de artes, por una obra con una posición muy marcada. Para darle más realismo, la revista se publica bajo Rupta, una casa editorial ficticia. Estuve a cargo de la maquetación completa, la distribución de los espacios y la dirección general, desde la elección de fuentes hasta las imágenes.</p>`,
+      CONCEPTO: `
+        <p>La obra de Camila Ramírez pone en duda las reglas, las del juego, las del trabajo y las de la utopía, y pregunta quién las decidió. La revista toma esa pregunta y la lleva a la retícula, la regla básica del diseño editorial. Se construye con ella, pero la desplaza y la rompe cuando la obra lo pide, para mirar a la artista con una retícula crítica y sensible.</p>`,
+      DESARROLLO: `
+        <p>El color sale de la propia obra. El rojo de sus estructuras, sus inflables y sus afiches es el único color de la revista, junto al blanco y el negro.</p>
+        <p>Las guardas son un tablero de cuadrados blancos y negros que se salen de su lugar, una retícula en juego que anticipa los temas de su obra. En la portada, un cuadrado rojo enmarca su mirada sobre un retrato en trama de semitono, y su nombre aparece en un bloque rojo de tipografía pesada, como una consigna.</p>
+        <p>En el interior, cada obra tiene su propio análisis. El texto se ordena en escalón, con columnas que comienzan a distintas alturas, y algunas dobles dejan el mayor blanco posible para que la obra y las citas respiren. Las citas destacadas van en rojo, con la voz de la artista.</p>`,
+    },
   },
 ];
 // FUNDAMENTO va como texto introductorio a la izquierda; las cápsulas de la derecha son estas dos
